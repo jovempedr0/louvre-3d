@@ -121,7 +121,10 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
   triângulos na altura mediana da célula e vira as normais deles para cima (com as normais tortas
   cada caco recebia uma luz diferente e o trecho continuava parecendo estilhaçado): as pontas somem
   e a textura da foto continua. Também apaga o que está abaixo de −1,2 m na praça — pedaços do
-  saguão embaixo da pirâmide e do fundo dos espelhos d'água que atravessavam o piso. A primeira
+  saguão embaixo da pirâmide e do fundo dos espelhos d'água que atravessavam o piso. Por fim,
+  **nivela** o chão da praça: como piso (−0,36 m) e espelhos d'água (−0,3 m) estão praticamente na
+  mesma altura, todo triângulo rente ao chão vai para a mesma altura com a normal para cima, e a
+  base da pirâmide desce junto. O chão vira uma superfície só, com a textura da foto. A primeira
   tentativa trocava esses trechos por um remendo liso de cor única, mas de cima apareciam quadrados
   chapados — ficou pior que os cacos.
 - **A pirâmide da fotogrametria estava torta.** Tinha só 282 triângulos e uma dobra onde dois blocos

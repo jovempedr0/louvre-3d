@@ -282,6 +282,29 @@ def remover_subsolo(V, F, pedaco, praca, ymin=-1.2):
     return [F[k] for k in manter], [pedaco[k] for k in manter]
 
 
+def nivelar_praca(V, N, F, praca, preservar, ymin=-1.2, ymax=0.6):
+    """O chao da praca e plano (piso em ~-0,36 m, espelhos d'agua em ~-0,3 m), mas a fotogrametria
+    deixa os triangulos dele tortos: cada um pega uma luz e aparecem quinas. Todo triangulo com o
+    centro entre `ymin` e `ymax` dentro da praca (e fora de `preservar`) vai para a mesma altura
+    (a mediana dos centros) com a normal para cima. A textura da foto continua igual.
+    Altera V e N; devolve a altura usada."""
+    x0, x1, z0, z1 = praca
+    dentro = lambda x, z, r: r[0] <= x <= r[1] and r[2] <= z <= r[3]
+    rentes = []
+    for k, f in enumerate(F):
+        cx, cy, cz = (sum(V[i][j] for i in f) / 3 for j in range(3))
+        if dentro(cx, cz, praca) and ymin < cy < ymax and not any(dentro(cx, cz, r) for r in preservar):
+            rentes.append((k, cy))
+    if not rentes:
+        return 0.0
+    y = sorted(cy for _, cy in rentes)[len(rentes) // 2]
+    for k, _ in rentes:
+        for v in F[k]:
+            V[v] = (V[v][0], y, V[v][2])
+            N[v] = (0, 1, 0)
+    return y
+
+
 def achatar_piso(V, N, F, praca, preservar, celula=4, densidade=15):
     """Os espelhos d'agua mal capturados viram trechos de piso com triangulos pequenos demais
     (~1200 em 18 x 18 m, contra ~70 num piso limpo), cheios de pontas. A praca e dividida em
@@ -605,6 +628,12 @@ def main():
     print(f'{antes - len(F)} triangulos abaixo do piso apagados na Cour Napoleon')
     n = achatar_piso(V, N, F, PRACA, preservar)
     print(f'{n} trechos de piso com cacos achatados')
+    y = nivelar_praca(V, N, F, PRACA, preservar)
+    print(f'chao da Cour Napoleon nivelado em y = {y:.2f} m')
+    if nova_piramide:   # a base da piramide nova estava em y = 0: desce para o chao nivelado
+        for i in {i for f in nova_piramide for i in f}:
+            if V[i][1] == 0:
+                V[i] = (V[i][0], y, V[i][2])
     if args.mapa:
         desenhar_mapa(args.saida, V, T, F + (nova_piramide or []), textura, PARTES, args.area)
         print('mapa em', args.saida)

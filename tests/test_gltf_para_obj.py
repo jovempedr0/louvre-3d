@@ -159,3 +159,19 @@ F = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (9, 10, 11)]
 F2, P2 = g.remover_subsolo(V, F, [0, 1, 2, 3], praca=(-10, 10, -10, 10), ymin=-1.2)
 assert F2 == [(0, 1, 2), (3, 4, 5), (9, 10, 11)] and P2 == [0, 1, 3]
 print('OK subsolo')
+
+# nivelar_praca: todo triangulo rente ao chao da praca (-1.2 < y < 0.6) vai para a mesma altura
+# (mediana) com normal para cima; o que e alto, esta fora da praca ou esta preservado fica
+V = [(0, -0.4, 0), (1, -0.2, 0), (0, 0.3, 1),       # piso torto
+     (2, -0.3, 2), (3, -0.5, 2), (2, -0.3, 3),      # espelho d'agua
+     (4, 5, 4), (5, 5, 4), (4, 6, 5),               # parede (alta): fica
+     (90, 0, 0), (91, 0.2, 0), (90, 0, 1),          # fora da praca: fica
+     (7, 0.2, -8), (8, 0.4, -8), (7, 0.2, -7)]      # preservado: fica
+N = [(0.5, 0.7, 0.5)] * len(V)
+F = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (9, 10, 11), (12, 13, 14)]
+antes = list(V)
+y = g.nivelar_praca(V, N, F, praca=(-10, 10, -10, 10), preservar=[(6, 9, -9, -6)])
+assert abs(y - (-0.4 - 0.2 + 0.3) / 3) < 1e-9    # mediana dos centros (com 2, o de indice 1)
+assert all(abs(V[i][1] - y) < 1e-9 and N[i] == (0, 1, 0) for f in F[:2] for i in f)
+assert V[6:] == antes[6:] and all(N[i] == (0.5, 0.7, 0.5) for i in range(6, 15))
+print('OK nivelar')
