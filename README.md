@@ -40,6 +40,9 @@ Sketchfab Standard), não está no repositório: o `.obj` tem 155 MB e o GitHub 
 python3 tools/gltf_para_obj.py ~/Downloads/the_louvre assets/louvre
 ```
 
+Leva ~80 s. `--piramide losangos` ou `--piramide original` trocam a versão da pirâmide (ver
+"Principais problemas encontrados").
+
 Sem esse passo o programa abre mesmo assim, com uma cena provisória (blocos), e avisa no terminal.
 
 ### 2. Compilar e rodar
