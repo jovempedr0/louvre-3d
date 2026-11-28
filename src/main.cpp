@@ -7,9 +7,43 @@
 #include <cstdio>
 #include <cstdlib>
 #include "cena.h"
+#include "camera.h"
 
 static int largura = 1280, altura = 720;
 static int quadros = 0, ultimoFps = 0;   // contador de fps impresso no terminal
+static int tempoAnterior = 0;            // para o dt das animacoes
+static int mouseX = 0, mouseY = 0;       // ultima posicao do mouse durante o arrasto
+static bool arrastando = false;
+
+// provisorio ate a Frente 3 carregar o modelo: piramide + tres alas, so para ter o que olhar
+static void desenharProvisorio()
+{
+   glColor3f(0.75f, 0.85f, 0.95f);
+   glPushMatrix();
+   glRotatef(-90, 1, 0, 0);
+   glRotatef(45, 0, 0, 1);
+   glutSolidCone(7.0, 7.0, 4, 1);   // cone de 4 lados = piramide
+   glPopMatrix();
+   glColor3f(0.85f, 0.78f, 0.62f);
+   const float alas[3][4] = {{0, -18, 40, 6}, {-18, 0, 6, 40}, {18, 0, 6, 40}};   // x, z, largura, profundidade
+   for (const auto& a : alas) {
+      glPushMatrix();
+      glTranslatef(a[0], 4, a[1]);
+      glScalef(a[2], 8, a[3]);
+      glutSolidCube(1.0);
+      glPopMatrix();
+   }
+}
+
+// provisorio ate a Frente 2: uma luz fixa para os volumes aparecerem
+static void luzProvisoria()
+{
+   const GLfloat pos[] = {0.4f, 1.0f, 0.6f, 0.0f};
+   glEnable(GL_LIGHTING);
+   glEnable(GL_LIGHT0);
+   glEnable(GL_COLOR_MATERIAL);
+   glLightfv(GL_LIGHT0, GL_POSITION, pos);
+}
 
 static void display()
 {
@@ -18,9 +52,12 @@ static void display()
 
    glMatrixMode(GL_MODELVIEW);
    glLoadIdentity();
-   gluLookAt(30, 20, 30, 0, 0, 0, 0, 1, 0);   // camera provisoria
+   cameraAplicar();
+   luzProvisoria();   // depois da camera: a luz fica presa ao mundo, nao a camera
 
    desenharChao();
+   desenharProvisorio();
+   cameraDesenharExtras();
 
    glutSwapBuffers();
    quadros++;
@@ -30,19 +67,34 @@ static void reshape(int w, int h)
 {
    largura = w; altura = h > 0 ? h : 1;
    glViewport(0, 0, largura, altura);
-   glMatrixMode(GL_PROJECTION);
-   glLoadIdentity();
-   gluPerspective(50.0, (double)largura / altura, 0.5, 500.0);
+   cameraProjecao(largura, altura);
 }
 
 static void teclado(unsigned char k, int, int)
 {
    if (k == 27) exit(0);
+   if (cameraTecla(k)) return;
+}
+
+static void mouse(int botao, int estado, int x, int y)
+{
+   if (botao != GLUT_LEFT_BUTTON) return;
+   arrastando = estado == GLUT_DOWN;
+   mouseX = x; mouseY = y;
+}
+
+static void movimento(int x, int y)
+{
+   if (!arrastando) return;
+   cameraArrastar(x - mouseX, y - mouseY);
+   mouseX = x; mouseY = y;
 }
 
 static void idle()
 {
    int agora = glutGet(GLUT_ELAPSED_TIME);
+   cameraAtualizar((agora - tempoAnterior) / 1000.0f);
+   tempoAnterior = agora;
    if (agora - ultimoFps >= 2000) {
       printf("fps: %.1f\n", quadros * 1000.0 / (agora - ultimoFps));
       fflush(stdout);
@@ -59,12 +111,17 @@ int main(int argc, char **argv)
    glutCreateWindow("Louvre 3D");
 
    glEnable(GL_DEPTH_TEST);
+   glEnable(GL_NORMALIZE);   // o glScalef das alas estica as normais
    cenaInit();
+   cameraInit(Vec3{0, 0, 0});   // a Frente 3 troca pelo centroModelo() quando o modelo existir
 
    glutDisplayFunc(display);
    glutReshapeFunc(reshape);
    glutKeyboardFunc(teclado);
+   glutMouseFunc(mouse);
+   glutMotionFunc(movimento);
    glutIdleFunc(idle);
+   tempoAnterior = glutGet(GLUT_ELAPSED_TIME);
    glutMainLoop();
    return 0;
 }
