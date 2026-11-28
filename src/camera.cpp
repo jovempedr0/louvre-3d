@@ -41,16 +41,32 @@ void cameraInit(Vec3 c)
 {
    centro = c;
    olho = centro + Vec3{0, 1.7f, 25};   // na praca, de frente para a piramide
-   // caminho da pratica 06 em escala maior: 2 cubicas, raio ~45, altura entre 6 e 14.
+   caminho = caminhoVisita(centro);
+   logEstado();
+}
+
+std::vector<Vec3> caminhoVisita(Vec3 c)
+{
+   // caminho da pratica 06 em escala maior: 2 cubicas, raio ~45.
    // Nas emendas o ponto de antes e o de depois sao opostos (P2-P3 = -(P4-P3)),
-   // entao a camera passa sem tranco (continuidade C1).
+   // entao a camera passa sem tranco (continuidade C1). Os pontos de controle
+   // internos vao bem alto/baixo porque a curva so chega a ~30% deles:
+   // assim a altura da camera fica entre ~6 e ~15.
    const float s = 45.0f / 8.0f;
    const float xz[7][2] = {{8, 0}, {8, 11}, {-8, 11}, {-8, 0}, {-8, -11}, {8, -11}, {8, 0}};
-   const float y[7] = {10, 14, 6, 10, 14, 6, 10};
-   caminho.clear();
+   const float y[7] = {10.5f, 25.5f, -4.5f, 10.5f, 25.5f, -4.5f, 10.5f};
+   std::vector<Vec3> p;
    for (int i = 0; i < 7; i++)
-      caminho.push_back(centro + Vec3{xz[i][0] * s, y[i], xz[i][1] * s});
-   logEstado();
+      p.push_back(c + Vec3{xz[i][0] * s, y[i], xz[i][1] * s});
+   return p;
+}
+
+float avancarVisita(float t, float voltasPorSegundo, float dt)
+{
+   // se a janela travou (arrastada, minimizada) o dt vem enorme e a camera pularia
+   if (dt > 0.1f) dt = 0.1f;
+   t += voltasPorSegundo * dt;
+   return t - std::floor(t);
 }
 
 void cameraModo(ModoCamera m)
@@ -167,11 +183,9 @@ void cameraArrastar(int dx, int dy)
 
 void cameraAtualizar(float dt)
 {
-   // a visita anda tambem na vista de cima, para ver a camera percorrendo o caminho
-   if (!pausado) {
-      tVisita += voltasPorSegundo * dt;
-      tVisita -= std::floor(tVisita);
-   }
+   // a visita continua andando em todos os modos (na vista de cima da para ver a
+   // camera percorrendo o caminho); espaco pausa na visita e na vista de cima
+   if (!pausado) tVisita = avancarVisita(tVisita, voltasPorSegundo, dt);
 }
 
 void cameraDesenharExtras()

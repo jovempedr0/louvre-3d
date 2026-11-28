@@ -7,6 +7,7 @@
 #ifndef CAMERA_H
 #define CAMERA_H
 
+#include <vector>
 #include "vec3.h"
 
 enum ModoCamera { ORBITAL = 1, DE_CIMA = 2, LIVRE = 3, VISITA = 4 };
@@ -20,5 +21,9 @@ bool cameraTecla(unsigned char k);            // true se a tecla era da camera
 void cameraArrastar(int dx, int dy);          // mouse arrastado com o botao esquerdo
 void cameraAtualizar(float dt);               // dt em segundos; anda a visita
 void cameraDesenharExtras();                  // em DE_CIMA: caminho da visita e onde a camera esta
+
+// partes sem OpenGL (testadas em tests/testes.cpp)
+std::vector<Vec3> caminhoVisita(Vec3 centro);                    // 7 pontos de controle em volta do centro
+float avancarVisita(float t, float voltasPorSegundo, float dt);  // novo t em [0,1); dt limitado a 0.1 s
 
 #endif

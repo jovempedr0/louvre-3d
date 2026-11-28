@@ -8,6 +8,7 @@
 #include <vector>
 #include "vec3.h"
 #include "bezier.h"
+#include "camera.h"
 
 static void testaVec3()
 {
@@ -28,10 +29,28 @@ static void testaBezier()
    assert(comprimento(pontoCaminho(c, 1.0f) - c[0]) < 1e-4);   // t = 1 da a volta
 }
 
+static void testaVisita()
+{
+   // a altura do caminho sobe e desce entre 6 e 15, como pede o plano
+   std::vector<Vec3> c = caminhoVisita(Vec3{0, 0, 0});
+   float ymin = 1e9f, ymax = -1e9f;
+   for (int i = 0; i < 1000; i++) {
+      float y = pontoCaminho(c, i / 1000.0f).y;
+      if (y < ymin) ymin = y;
+      if (y > ymax) ymax = y;
+   }
+   assert(ymin >= 5.5f && ymin <= 7.0f && ymax >= 14.0f && ymax <= 15.5f);
+   // depois de a janela travar (dt de varios segundos) a camera nao pula
+   float t = avancarVisita(0.2f, 1.0f / 40, 5.0f);
+   assert(t - 0.2f <= 0.1f / 40 + 1e-6f);
+   assert(std::fabs(avancarVisita(0.99f, 0.5f, 0.05f) - 0.015f) < 1e-5f);   // da a volta
+}
+
 int main()
 {
    testaVec3();
    testaBezier();
+   testaVisita();
    puts("OK");
    return 0;
 }
