@@ -102,6 +102,11 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
   Solução: o script `gltf_para_obj.py` gira o modelo para alinhar as alas com os eixos, põe a origem
   na pirâmide e manda cada triângulo para a parte cujo retângulo (no chão) e faixa de altura contêm o
   centro dele. As regiões foram medidas num mapa de alturas gerado pelo próprio script (`--mapa`).
+- **Frestas no chão (o céu aparecia por elas).** Os 49 pedaços do modelo não se encostam: entre
+  pedaços vizinhos sobram frestas de 0,5 a 5 m. O script agora "costura" o modelo: cada vértice de
+  borda de um pedaço vai para o vértice de borda mais próximo (até 2,5 m) de um pedaço de índice
+  menor. Só um lado se mexe — se os dois andassem um para o outro, só trocariam de lugar e a fresta
+  continuaria. Onde os pedaços estavam em alturas diferentes sobra um degrau escuro no lugar da fresta.
 - **Arquivo grande demais para o GitHub.** O `.obj` ficou com 155 MB. Ele fica fora do Git e cada
   integrante gera o seu com o script; a cidade a mais de 300 m é descartada para aliviar.
 - **Escala.** As câmeras foram feitas primeiro para uma cena provisória de ~60 m; com o modelo real

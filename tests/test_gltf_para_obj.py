@@ -25,3 +25,14 @@ V = [(0, 5, 0), (1, 5, 0), (0, 5, 1), (500, 0, 0), (501, 0, 0), (500, 0, 1)]
 grupos = g.separar(V, [(0, 1, 2), (3, 4, 5)], partes, 300)
 assert grupos == {'piramide': [(0, 1, 2)]}
 print('OK')
+
+# costurar: a borda do pedaco 1 encosta na borda do pedaco 0 (fresta de 0.5 m some);
+# o pedaco 0 nao se mexe e vertices longe da costura ficam onde estavam
+V = [(0, 0, 0), (10, 0, 0), (0, 0, 10),            # pedaco 0: borda x = 0..10 em z = 0
+     (0, 0, -0.5), (10, 0, -0.5), (5, 0, -10)]    # pedaco 1: fresta de 0.5 m
+F = [(0, 1, 2), (3, 4, 5)]
+movidos = g.costurar(V, F, [0, 1], raio=2.5)
+assert movidos == 2
+assert V[3] == (0, 0, 0) and V[4] == (10, 0, 0) and V[5] == (5, 0, -10)
+assert V[0] == (0, 0, 0) and V[2] == (0, 0, 10)
+print('OK costura')

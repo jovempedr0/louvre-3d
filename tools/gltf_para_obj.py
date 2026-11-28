@@ -81,10 +81,11 @@ def aplicar(m, p, w):
 
 
 def carregar(pasta):
-    """Devolve (vertices, normais, uvs, triangulos, caminho_da_textura) em coordenadas do mundo."""
+    """Devolve (vertices, normais, uvs, triangulos, pedaco_de_cada_triangulo, caminho_da_textura)
+    em coordenadas do mundo. "Pedaco" e o indice do mesh do glTF (Object_N)."""
     g = json.load(open(os.path.join(pasta, 'scene.gltf')))
     binario = open(os.path.join(pasta, g['buffers'][0]['uri']), 'rb').read()
-    V, N, T, F = [], [], [], []
+    V, N, T, F, P = [], [], [], [], []
 
     def visitar(i, pai):
         no = g['nodes'][i]
@@ -98,13 +99,61 @@ def carregar(pasta):
                 T.extend(ler_accessor(g, binario, at['TEXCOORD_0']))
                 idx = ler_accessor(g, binario, p['indices'])
                 F.extend((base + idx[k], base + idx[k + 1], base + idx[k + 2]) for k in range(0, len(idx), 3))
+                P.extend([no['mesh']] * (len(idx) // 3))
         for c in no.get('children', []):
             visitar(c, m)
 
     for r in g['scenes'][g.get('scene', 0)]['nodes']:
         visitar(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
     textura = os.path.join(pasta, g['images'][0]['uri'])
-    return V, N, T, F, textura
+    return V, N, T, F, P, textura
+
+
+def costurar(V, F, pedaco, raio=2.5):
+    """Fecha as frestas entre pedacos: o modelo vem em pedacos cortados pelo Simplygon e as
+    bordas de pedacos vizinhos nao se encontram (0,5 a 5 m de fresta; o ceu aparece por elas).
+    Cada vertice de borda de um pedaco vai para o vertice de borda mais proximo (ate `raio`)
+    de um pedaco de indice MENOR. So um lado se mexe: se os dois lados andassem um para o outro,
+    eles so trocariam de lugar e a fresta continuaria. Altera V; devolve quantos vertices moveu."""
+    from collections import Counter, defaultdict
+    chave = lambda p: (round(p[0], 3), round(p[1], 3), round(p[2], 3))
+    arestas = Counter()
+    for k, f in enumerate(F):
+        for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
+            arestas[(pedaco[k], frozenset((chave(V[a]), chave(V[b]))))] += 1
+    borda = defaultdict(set)   # pedaco -> pontos que ficam em arestas usadas por um triangulo so
+    for (c, e), n in arestas.items():
+        if n == 1:
+            borda[c] |= e
+    celula = lambda p: (int(math.floor(p[0] / raio)), int(math.floor(p[2] / raio)))
+    grade = defaultdict(list)
+    for c, pts in borda.items():
+        for p in pts:
+            grade[celula(p)].append((p, c))
+    destino = {}
+    for c, pts in borda.items():
+        for p in pts:
+            melhor, dmin = None, raio
+            cx, cz = celula(p)
+            for dx in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    for q, c2 in grade[(cx + dx, cz + dz)]:
+                        d = math.dist(p, q)
+                        if c2 < c and 0 < d < dmin:
+                            melhor, dmin = q, d
+            if melhor:
+                destino[(c, p)] = melhor
+    pedaco_do_vertice = {}
+    for k, f in enumerate(F):
+        for i in f:
+            pedaco_do_vertice[i] = pedaco[k]
+    movidos = 0
+    for i, c in pedaco_do_vertice.items():
+        q = destino.get((c, chave(V[i])))
+        if q:
+            V[i] = q
+            movidos += 1
+    return movidos
 
 
 def parte_do(c, partes):
@@ -207,9 +256,10 @@ def main():
     ap.add_argument('--textura', type=int, default=2048, help='lado da textura de saida em px')
     args = ap.parse_args()
 
-    V, N, T, F, textura = carregar(os.path.expanduser(args.pasta_gltf))
+    V, N, T, F, P, textura = carregar(os.path.expanduser(args.pasta_gltf))
     V, N = girar(V, N, CENTRO, ANGULO)
     print(f'{len(V)} vertices, {len(F)} triangulos')
+    print(f'{costurar(V, F, P)} vertices costurados entre pedacos')
     if args.mapa:
         desenhar_mapa(args.saida, V, T, F, textura, PARTES, args.area)
         print('mapa em', args.saida)
