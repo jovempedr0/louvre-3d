@@ -112,9 +112,15 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
   pedaço 3 tem 416). Os blocos com 300 triângulos ou mais passam a contar como pedaços separados na
   costura. Para o que ainda sobra, o script põe um plano com a cor do piso logo abaixo do ponto mais
   baixo do palácio: ele não esconde nada e só aparece pelas fendas.
+- **Cacos no chão.** Os espelhos d'água mal capturados viraram estilhaços em volta da pirâmide. O
+  script apaga os blocos soltos pequenos da Cour Napoléon (preservando as pirâmides menores e a
+  estátua) e, onde o piso tem triângulos pequenos demais (≥ 15 numa célula de 4 m), troca por um
+  remendo liso com a cor do piso. Ainda sobram alguns retalhos rentes à pirâmide.
 - **A pirâmide da fotogrametria estava torta.** Tinha só 282 triângulos e uma dobra onde dois blocos
   se encontram. O script troca por uma pirâmide geométrica de 4 faces, com a base e a altura medidas
-  no próprio modelo (21 m), e desenha a textura do vidro com a malha de losangos (18 fileiras).
+  no próprio modelo (21 m), e desenha a textura do vidro com a malha de losangos (18 fileiras) e um
+  degradê do céu refletido. Ela parecia "chapada" porque a luz provisória somava ambiente 0,55 com a
+  difusa padrão (1,0) e saturava no branco; baixamos a difusa e o sol veio para o lado.
 - **Arquivo grande demais para o GitHub.** O `.obj` ficou com 155 MB. Ele fica fora do Git e cada
   integrante gera o seu com o script; a cidade a mais de 300 m é descartada para aliviar.
 - **Escala.** As câmeras foram feitas primeiro para uma cena provisória de ~60 m; com o modelo real

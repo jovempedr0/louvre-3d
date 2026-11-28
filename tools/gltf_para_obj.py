@@ -42,6 +42,8 @@ CENTRO = (-135.0, 33.5, -51.0)   # ponto do modelo original que vira a origem: m
 ANGULO = 20.5                    # graus em volta de y para deixar as alas paralelas ao eixo x (1 unidade = 1 m)
 RETANGULO_FUNDO = (-75, 200, -160, 150)    # o palacio (a oeste de x = -75 ja comeca a margem do Sena, 36 m abaixo)
 PISO_AMOSTRA = (-60, -30, 20, 40)          # trecho de piso liso da Cour Napoleon, para a cor do fundo
+PRACA = (-88, 120, -58, 60)                 # Cour Napoleon: onde os cacos do chao sao apagados
+ESTATUA = (-68, -50, 8, 28)                 # estatua equestre de Luis XIV, preservada
 RAIO_MAX = 300.0           # triangulos alem disso (no plano xz) sao descartados: a cidade em volta pesa e nao aparece
 
 TIPOS = {5126: ('f', 4), 5125: ('I', 4), 5123: ('H', 2), 5121: ('B', 1)}
@@ -223,6 +225,92 @@ def costurar(V, F, pedaco, raio=2.5, minimo_bloco=300):
     return movidos
 
 
+def remover_cacos(V, F, pedaco, praca, maximo=50, preservar=()):
+    """Apaga os cacos: blocos soltos (triangulos ligados por aresta) com ate `maximo` triangulos que
+    ficam inteiros dentro da `praca` (x0, x1, z0, z1). Sao os espelhos d'agua mal capturados, que
+    viram estilhacos no chao. Blocos com o centro dentro de um retangulo de `preservar` ficam
+    (as piramides menores e a estatua tambem sao blocos pequenos). Onde o caco some aparece o
+    chao ou o fundo com a cor do piso. Devolve (F, pedaco) sem os cacos."""
+    chave = lambda p: (round(p[0], 3), round(p[1], 3), round(p[2], 3))
+    pai = list(range(len(F)))
+
+    def raiz(x):
+        while pai[x] != x:
+            pai[x] = pai[pai[x]]
+            x = pai[x]
+        return x
+
+    dono = {}
+    for k, f in enumerate(F):
+        for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
+            e = frozenset((chave(V[a]), chave(V[b])))
+            if e in dono:
+                pai[raiz(k)] = raiz(dono[e])
+            else:
+                dono[e] = k
+    grupos = {}
+    for k in range(len(F)):
+        grupos.setdefault(raiz(k), []).append(k)
+    dentro = lambda x, z, r: r[0] <= x <= r[1] and r[2] <= z <= r[3]
+    apagar = set()
+    for ks in grupos.values():
+        if len(ks) > maximo:
+            continue
+        pts = [V[i] for k in ks for i in F[k]]
+        if not all(dentro(p[0], p[2], praca) for p in pts):
+            continue
+        cx = sum(p[0] for p in pts) / len(pts)
+        cz = sum(p[2] for p in pts) / len(pts)
+        if any(dentro(cx, cz, r) for r in preservar):
+            continue
+        apagar.update(ks)
+    manter = [k for k in range(len(F)) if k not in apagar]
+    return [F[k] for k in manter], [pedaco[k] for k in manter]
+
+
+def limpar_piso(V, N, T, F, pedaco, praca, preservar, uv, celula=4, densidade=15):
+    """Os espelhos d'agua mal capturados viram trechos de piso com triangulos pequenos demais
+    (~1200 em 18 x 18 m, contra ~70 num piso limpo). A praca e dividida em celulas de `celula` m;
+    numa celula com `densidade` ou mais triangulos pequenos (< 1,5 m2) rentes ao chao, eles saem e
+    entra um remendo liso com a cor do piso, 5 cm abaixo deles (o que sobrou na celula continua por
+    cima, sem brigar no z-buffer). Celulas que encostam num retangulo de `preservar` ficam.
+    Devolve (F, pedaco, quantos remendos)."""
+    from collections import defaultdict
+    x0, x1, z0, z1 = praca
+    cacos = defaultdict(list)
+    for k, f in enumerate(F):
+        a, b, c = (V[i] for i in f)
+        cx, cy, cz = ((a[j] + b[j] + c[j]) / 3 for j in range(3))
+        if not (x0 <= cx <= x1 and z0 <= cz <= z1 and -2 < cy < 3):
+            continue
+        u = [b[j] - a[j] for j in range(3)]
+        w = [c[j] - a[j] for j in range(3)]
+        area = math.sqrt((u[1] * w[2] - u[2] * w[1]) ** 2 + (u[2] * w[0] - u[0] * w[2]) ** 2
+                         + (u[0] * w[1] - u[1] * w[0]) ** 2) / 2
+        if area < 1.5:
+            cacos[(math.floor(cx / celula), math.floor(cz / celula))].append((k, cy))
+    sai, remendos = set(), []
+    for (i, j), lista in cacos.items():
+        r = (i * celula, (i + 1) * celula, j * celula, (j + 1) * celula)
+        if len(lista) < densidade:
+            continue
+        if any(r[0] < p[1] and p[0] < r[1] and r[2] < p[3] and p[2] < r[3] for p in preservar):
+            continue
+        ys = sorted(y for _, y in lista)
+        sai.update(k for k, _ in lista)
+        remendos.append((r, ys[len(ys) // 2] - 0.05))
+    novoF = [f for k, f in enumerate(F) if k not in sai]
+    novoP = [p for k, p in enumerate(pedaco) if k not in sai]
+    for (a, b, c, d), y in remendos:
+        base = len(V)
+        V.extend([(a, y, c), (b, y, c), (b, y, d), (a, y, d)])
+        N.extend([(0, 1, 0)] * 4)
+        T.extend([uv] * 4)
+        novoF += [(base, base + 3, base + 2), (base, base + 2, base + 1)]
+        novoP += [-1, -1]
+    return novoF, novoP, len(remendos)
+
+
 def fundo(V, N, T, ret, uv):
     """Plano horizontal meio metro abaixo do ponto mais baixo dentro do retangulo (x0, x1, z0, z1),
     com a cor do piso (todos os vertices no mesmo uv). Nao esconde nada do modelo, so aparece pelas
@@ -277,8 +365,11 @@ def desenhar_vidro(caminho, lado=1024, fileiras=18):
     linhas seguem as duas arestas inclinadas e a base, formando losangos e triangulos. O que sai
     do triangulo da face nunca e amostrado (os uv so cobrem o triangulo)."""
     from PIL import Image, ImageDraw
-    img = Image.new('RGB', (lado, lado), (150, 172, 188))
+    img = Image.new('RGB', (lado, lado))
     d = ImageDraw.Draw(img)
+    for y in range(lado):   # o vidro reflete o ceu: mais claro perto do apice, mais escuro na base
+        t = y / (lado - 1)
+        d.line([(0, y), (lado, y)], fill=(int(185 - 70 * t), int(205 - 65 * t), int(220 - 55 * t)))
     cor, w = (70, 78, 88), max(2, lado // 256)
     for i in range(fileiras + 1):
         x = i / fileiras * lado
@@ -400,15 +491,27 @@ def main():
     V, N = girar(V, N, CENTRO, ANGULO)
     print(f'{len(V)} vertices, {len(F)} triangulos')
     print(f'{costurar(V, F, P)} vertices costurados entre pedacos')
+    # a piramide nova e medida nos triangulos da antiga, entao ela e feita ANTES da limpeza do
+    # piso (que apagaria a parte de baixo da antiga e encolheria a nova); a antiga sai de F
+    centro = lambda f: tuple(sum(V[i][k] for i in f) / 3 for k in range(3))
+    eh_piramide = [parte_do(centro(f), PARTES) == 'piramide' for f in F]
+    nova_piramide = piramide_limpa(V, N, T, [f for f, e in zip(F, eh_piramide) if e])
+    F = [f for f, e in zip(F, eh_piramide) if not e]
+    P = [p for p, e in zip(P, eh_piramide) if not e]
+    a = V[nova_piramide[0][2]]
+    print(f'piramide refeita: apice em ({a[0]:.1f}, {a[1]:.1f}, {a[2]:.1f})')
+    antes = len(F)
+    preservar = [p['ret'] for p in PARTES if p['nome'].startswith('piramide_menor')] + [ESTATUA]
+    F, P = remover_cacos(V, F, P, PRACA, preservar=preservar)
+    print(f'{antes - len(F)} triangulos de cacos apagados na Cour Napoleon')
+    F, P, n = limpar_piso(V, N, T, F, P, PRACA, preservar, uv_do_piso(V, T, F, PISO_AMOSTRA))
+    print(f'{n} trechos de piso com cacos trocados por remendo liso')
     if args.mapa:
-        desenhar_mapa(args.saida, V, T, F, textura, PARTES, args.area)
+        desenhar_mapa(args.saida, V, T, F + nova_piramide, textura, PARTES, args.area)
         print('mapa em', args.saida)
         return
     grupos = separar(V, F, PARTES, RAIO_MAX)
-    if grupos.get('piramide'):
-        grupos['piramide'] = piramide_limpa(V, N, T, grupos['piramide'])
-        a = V[grupos['piramide'][0][2]]
-        print(f'piramide refeita: apice em ({a[0]:.1f}, {a[1]:.1f}, {a[2]:.1f})')
+    grupos['piramide'] = nova_piramide
     grupos.setdefault('entorno', []).extend(fundo(V, N, T, RETANGULO_FUNDO, uv_do_piso(V, T, F, PISO_AMOSTRA)))
     from PIL import Image
     nome_tex = 'louvre.jpg'

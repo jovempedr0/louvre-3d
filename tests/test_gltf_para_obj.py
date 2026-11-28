@@ -99,3 +99,37 @@ for f in faces:
     assert sorted(T[i] for i in f) == [(0, 1), (0.5, 0), (1, 1)]
     assert T[[i for i in f if V[i][1] > 0][0]] == (0.5, 0)
 print('OK piramide')
+
+# remover_cacos: bloco solto pequeno dentro da praca some; bloco grande, bloco fora da praca e
+# bloco dentro de uma regiao preservada (piramides menores, estatua) ficam
+V = [(0, 0, 0), (1, 0, 0), (0, 0, 1), (1, 0, 1),        # bloco grande: 2 triangulos
+     (5, 0, 5), (6, 0, 5), (5, 0, 6),                   # caco na praca: some
+     (50, 0, 50), (51, 0, 50), (50, 0, 51),             # caco fora da praca: fica
+     (8, 0, -8), (9, 0, -8), (8, 0, -7)]                # caco preservado: fica
+F = [(0, 1, 2), (1, 3, 2), (4, 5, 6), (7, 8, 9), (10, 11, 12)]
+P = [0, 0, 0, 0, 0]
+F2, P2 = g.remover_cacos(V, F, P, praca=(-10, 10, -10, 10), maximo=1, preservar=[(7, 10, -9, -6)])
+assert F2 == [(0, 1, 2), (1, 3, 2), (7, 8, 9), (10, 11, 12)] and len(P2) == 4
+print('OK cacos')
+
+# limpar_piso: celula com muitos triangulos pequenos rentes ao chao (cacos) vira um remendo liso;
+# celula com poucos triangulos e regiao preservada ficam como estavam
+V, N, T, F, P = [], [], [], [], []
+def tri(x, z, y=0.2, s=0.3):
+    b = len(V)
+    V.extend([(x, y, z), (x + s, y, z), (x, y, z + s)]); N.extend([(0, 1, 0)] * 3); T.extend([(0, 0)] * 3)
+    F.append((b, b + 2, b + 1)); P.append(0)
+for i in range(40):
+    tri(0.1 + (i % 6) * 0.6, 0.1 + (i // 6) * 0.5)      # celula (0,0) da grade de 4 m: densa
+for i in range(5):
+    tri(4.1 + i * 0.6, 0.1)                              # celula (1,0): poucos
+for i in range(40):
+    tri(8.1 + (i % 6) * 0.6, 0.1 + (i // 6) * 0.5)      # celula (2,0): densa, mas preservada
+F2, P2, n = g.limpar_piso(V, N, T, F, P, praca=(-20, 20, -20, 20), preservar=[(8, 12, 0, 4)],
+                          uv=(0.4, 0.6), celula=4, densidade=30)
+assert n == 1                                          # um remendo
+assert len(F2) == 5 + 40 + 2 and len(P2) == len(F2)   # 40 cacos sairam, 2 triangulos do remendo
+rem = [V[i] for f in F2[-2:] for i in f]
+assert all(0 <= p[0] <= 4 and 0 <= p[2] <= 4 and abs(p[1] - 0.15) < 1e-9 for p in rem)   # 5 cm abaixo
+assert all(T[i] == (0.4, 0.6) and N[i] == (0, 1, 0) for f in F2[-2:] for i in f)
+print('OK piso')

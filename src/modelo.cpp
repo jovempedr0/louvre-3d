@@ -97,7 +97,20 @@ void desenharParte(const Parte &p)
       glBindTexture(GL_TEXTURE_2D, p.textura);
    }
    glColor3f(1, 1, 1);   // a cor vem da textura; GL_MODULATE mantem a luz
+   if (p.vidro) {
+      // vidro brilha: reflexo especular diferente em cada face (com textura, o brilho so aparece
+      // somado depois dela por causa do GL_SEPARATE_SPECULAR_COLOR)
+      const GLfloat brilho[] = {0.9f, 0.9f, 0.9f, 1.0f};
+      glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, brilho);
+      glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 30.0f);
+      glLightModeli(GL_LIGHT_MODEL_COLOR_CONTROL, GL_SEPARATE_SPECULAR_COLOR);
+   }
    glCallList(p.lista);
+   if (p.vidro) {
+      const GLfloat nada[] = {0, 0, 0, 1};
+      glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, nada);
+      glLightModeli(GL_LIGHT_MODEL_COLOR_CONTROL, GL_SINGLE_COLOR);
+   }
    if (p.textura) glDisable(GL_TEXTURE_2D);
 }
 

@@ -42,9 +42,14 @@ static void desenharProvisorio()
 // provisorio ate a Frente 2: uma luz fixa para os volumes aparecerem
 static void luzProvisoria()
 {
-   const GLfloat pos[] = {0.4f, 1.0f, 0.6f, 0.0f};
-   const GLfloat ambiente[] = {0.55f, 0.55f, 0.55f, 1.0f};   // a textura da fotogrametria ja tem sombra
+   // sol de fim de tarde, bem de lado: cada face da piramide recebe uma intensidade diferente
+   const GLfloat pos[] = {0.8f, 0.7f, 0.2f, 0.0f};
+   const GLfloat ambiente[] = {0.5f, 0.5f, 0.5f, 1.0f};   // a textura da fotogrametria ja tem sombra
+   // difusa baixa: com a padrao (1,1,1) + ambiente a cor satura no branco e as faces da piramide
+   // viradas para a luz ficam todas iguais (a piramide parece "chapada")
+   const GLfloat difusa[] = {0.6f, 0.6f, 0.6f, 1.0f};
    glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambiente);
+   glLightfv(GL_LIGHT0, GL_DIFFUSE, difusa);
    glEnable(GL_LIGHTING);
    glEnable(GL_LIGHT0);
    glEnable(GL_COLOR_MATERIAL);
