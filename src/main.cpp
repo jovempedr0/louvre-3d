@@ -8,14 +8,18 @@
 #include <cstdlib>
 #include "cena.h"
 #include "camera.h"
+#include "modelo.h"
+#include <vector>
 
 static int largura = 1280, altura = 720;
 static int quadros = 0, ultimoFps = 0;   // contador de fps impresso no terminal
 static int tempoAnterior = 0;            // para o dt das animacoes
 static int mouseX = 0, mouseY = 0;       // ultima posicao do mouse durante o arrasto
 static bool arrastando = false;
+static std::vector<Parte> partes;        // o Louvre, uma parte por objeto do .obj
+static const char *CAMINHO_MODELO = "assets/louvre/louvre.obj";
 
-// provisorio ate a Frente 3 carregar o modelo: piramide + tres alas, so para ter o que olhar
+// reserva para quem ainda nao gerou o modelo (ver README): piramide + tres alas
 static void desenharProvisorio()
 {
    glColor3f(0.75f, 0.85f, 0.95f);
@@ -39,6 +43,8 @@ static void desenharProvisorio()
 static void luzProvisoria()
 {
    const GLfloat pos[] = {0.4f, 1.0f, 0.6f, 0.0f};
+   const GLfloat ambiente[] = {0.55f, 0.55f, 0.55f, 1.0f};   // a textura da fotogrametria ja tem sombra
+   glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambiente);
    glEnable(GL_LIGHTING);
    glEnable(GL_LIGHT0);
    glEnable(GL_COLOR_MATERIAL);
@@ -55,8 +61,12 @@ static void display()
    cameraAplicar();
    luzProvisoria();   // depois da camera: a luz fica presa ao mundo, nao a camera
 
-   desenharChao();
-   desenharProvisorio();
+   if (partes.empty()) {
+      desenharChao();
+      desenharProvisorio();
+   } else {
+      for (const Parte &p : partes) desenharParte(p);
+   }
    cameraDesenharExtras();
 
    glutSwapBuffers();
@@ -113,7 +123,11 @@ int main(int argc, char **argv)
    glEnable(GL_DEPTH_TEST);
    glEnable(GL_NORMALIZE);   // o glScalef das alas estica as normais
    cenaInit();
-   cameraInit(Vec3{0, 0, 0});   // a Frente 3 troca pelo centroModelo() quando o modelo existir
+   if (!carregarModelo(CAMINHO_MODELO, partes))
+      printf("Sem o modelo do Louvre: mostrando a cena provisoria.\n"
+             "Para gerar: python3 tools/gltf_para_obj.py ~/Downloads/the_louvre assets/louvre\n");
+   // o conversor ja poe a origem no meio da piramide, entao as cameras olham para (0,0,0)
+   cameraInit(Vec3{0, 0, 0});
 
    glutDisplayFunc(display);
    glutReshapeFunc(reshape);

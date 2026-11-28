@@ -1,0 +1,19 @@
+# duas partes para o teste do carregador: uma piramide de vidro (altura 7) e um bloco de pedra
+mtllib mini.mtl
+v -5 0 -5
+v 5 0 -5
+v 5 0 5
+v -5 0 5
+v 0 7 0
+v 20 0 0
+v 30 0 0
+v 30 4 0
+o piramide
+usemtl vidro
+f 1 2 5
+f 2 3 5
+f 3 4 5
+f 4 1 5
+o ala_teste
+usemtl pedra
+f 6 7 8

@@ -9,6 +9,8 @@
 #include "vec3.h"
 #include "bezier.h"
 #include "camera.h"
+#include "modelo.h"
+#include <string>
 
 static void testaVec3()
 {
@@ -60,11 +62,27 @@ static void testaVisita()
    assert(std::fabs(avancarVisita(0.99f, 0.5f, 0.05f) - 0.015f) < 1e-5f);   // da a volta
 }
 
+static void testaModelo()
+{
+   std::vector<Parte> p;
+   std::string erro;
+   assert(lerPartes("tests/dados/mini.obj", p, erro));
+   assert(p.size() == 2 && p[0].nome == "piramide" && p[1].nome == "ala_teste");
+   assert(p[0].vidro && !p[1].vidro);
+   assert(std::fabs(p[0].centro.y - 3.5f) < 0.01f && std::fabs(p[1].centro.x - 25) < 0.01f);
+   assert(p[0].triangulos == 4 && p[1].triangulos == 1);
+   // o centro do modelo ignora o "entorno" e e a media dos centros das partes
+   p.push_back(Parte{"entorno", 0, Vec3{1000, 0, 0}, false, 0, 1});
+   assert(std::fabs(centroModelo(p).x - 12.5f) < 0.01f);
+   assert(!lerPartes("tests/dados/nao_existe.obj", p, erro) && !erro.empty());
+}
+
 int main()
 {
    testaVec3();
    testaBezier();
    testaVisita();
+   testaModelo();
    puts("OK");
    return 0;
 }
