@@ -268,13 +268,14 @@ def remover_cacos(V, F, pedaco, praca, maximo=50, preservar=()):
     return [F[k] for k in manter], [pedaco[k] for k in manter]
 
 
-def limpar_piso(V, N, T, F, pedaco, praca, preservar, uv, celula=4, densidade=15):
+def achatar_piso(V, F, praca, preservar, celula=4, densidade=15):
     """Os espelhos d'agua mal capturados viram trechos de piso com triangulos pequenos demais
-    (~1200 em 18 x 18 m, contra ~70 num piso limpo). A praca e dividida em celulas de `celula` m;
-    numa celula com `densidade` ou mais triangulos pequenos (< 1,5 m2) rentes ao chao, eles saem e
-    entra um remendo liso com a cor do piso, 5 cm abaixo deles (o que sobrou na celula continua por
-    cima, sem brigar no z-buffer). Celulas que encostam num retangulo de `preservar` ficam.
-    Devolve (F, pedaco, quantos remendos)."""
+    (~1200 em 18 x 18 m, contra ~70 num piso limpo), cheios de pontas. A praca e dividida em
+    celulas de `celula` m; numa celula com `densidade` ou mais triangulos pequenos (< 1,5 m2)
+    rentes ao chao, os vertices deles descem para a altura mediana desses triangulos: as pontas
+    somem e a textura da foto continua igual (trocar por um remendo liso deixava quadrados de cor
+    chapada aparecendo de cima). Celulas que encostam num retangulo de `preservar` ficam.
+    Altera V; devolve quantas celulas achatou."""
     from collections import defaultdict
     x0, x1, z0, z1 = praca
     cacos = defaultdict(list)
@@ -289,7 +290,7 @@ def limpar_piso(V, N, T, F, pedaco, praca, preservar, uv, celula=4, densidade=15
                          + (u[0] * w[1] - u[1] * w[0]) ** 2) / 2
         if area < 1.5:
             cacos[(math.floor(cx / celula), math.floor(cz / celula))].append((k, cy))
-    sai, remendos = set(), []
+    n = 0
     for (i, j), lista in cacos.items():
         r = (i * celula, (i + 1) * celula, j * celula, (j + 1) * celula)
         if len(lista) < densidade:
@@ -297,18 +298,12 @@ def limpar_piso(V, N, T, F, pedaco, praca, preservar, uv, celula=4, densidade=15
         if any(r[0] < p[1] and p[0] < r[1] and r[2] < p[3] and p[2] < r[3] for p in preservar):
             continue
         ys = sorted(y for _, y in lista)
-        sai.update(k for k, _ in lista)
-        remendos.append((r, ys[len(ys) // 2] - 0.05))
-    novoF = [f for k, f in enumerate(F) if k not in sai]
-    novoP = [p for k, p in enumerate(pedaco) if k not in sai]
-    for (a, b, c, d), y in remendos:
-        base = len(V)
-        V.extend([(a, y, c), (b, y, c), (b, y, d), (a, y, d)])
-        N.extend([(0, 1, 0)] * 4)
-        T.extend([uv] * 4)
-        novoF += [(base, base + 3, base + 2), (base, base + 2, base + 1)]
-        novoP += [-1, -1]
-    return novoF, novoP, len(remendos)
+        y = ys[len(ys) // 2]
+        for k, _ in lista:
+            for v in F[k]:
+                V[v] = (V[v][0], y, V[v][2])
+        n += 1
+    return n
 
 
 def fundo(V, N, T, ret, uv):
@@ -589,8 +584,8 @@ def main():
     print(f'{antes - len(F)} triangulos de cacos apagados na Cour Napoleon')
     if args.piramide == 'original':   # a antiga continua: a limpeza nao pode comer a base dela
         preservar += [p['ret'] for p in PARTES if p['nome'] == 'piramide']
-    F, P, n = limpar_piso(V, N, T, F, P, PRACA, preservar, uv_do_piso(V, T, F, PISO_AMOSTRA))
-    print(f'{n} trechos de piso com cacos trocados por remendo liso')
+    n = achatar_piso(V, F, PRACA, preservar)
+    print(f'{n} trechos de piso com cacos achatados')
     if args.mapa:
         desenhar_mapa(args.saida, V, T, F + (nova_piramide or []), textura, PARTES, args.area)
         print('mapa em', args.saida)

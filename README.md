@@ -117,8 +117,10 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
   baixo do palácio: ele não esconde nada e só aparece pelas fendas.
 - **Cacos no chão.** Os espelhos d'água mal capturados viraram estilhaços em volta da pirâmide. O
   script apaga os blocos soltos pequenos da Cour Napoléon (preservando as pirâmides menores e a
-  estátua) e, onde o piso tem triângulos pequenos demais (≥ 15 numa célula de 4 m), troca por um
-  remendo liso com a cor do piso. Ainda sobram alguns retalhos rentes à pirâmide.
+  estátua) e, onde o piso tem triângulos pequenos demais (≥ 15 numa célula de 4 m), **achata** esses
+  triângulos na altura mediana da célula: as pontas somem e a textura da foto continua. A primeira
+  tentativa trocava esses trechos por um remendo liso de cor única, mas de cima apareciam quadrados
+  chapados — ficou pior que os cacos.
 - **A pirâmide da fotogrametria estava torta.** Tinha só 282 triângulos e uma dobra onde dois blocos
   se encontram. O script troca por uma pirâmide geométrica de 4 faces, com a base e a altura medidas
   no próprio modelo (21 m), e "assa" nela a cor da fotogrametria: para cada pixel de cada face, olha

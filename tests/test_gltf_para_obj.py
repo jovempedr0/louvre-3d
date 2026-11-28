@@ -112,26 +112,27 @@ F2, P2 = g.remover_cacos(V, F, P, praca=(-10, 10, -10, 10), maximo=1, preservar=
 assert F2 == [(0, 1, 2), (1, 3, 2), (7, 8, 9), (10, 11, 12)] and len(P2) == 4
 print('OK cacos')
 
-# limpar_piso: celula com muitos triangulos pequenos rentes ao chao (cacos) vira um remendo liso;
+# achatar_piso: numa celula com muitos triangulos pequenos rentes ao chao (cacos), eles descem
+# todos para a altura mediana da celula (somem os espetos e o desenho da foto continua, sem remendo);
 # celula com poucos triangulos e regiao preservada ficam como estavam
-V, N, T, F, P = [], [], [], [], []
+V, F = [], []
 def tri(x, z, y=0.2, s=0.3):
     b = len(V)
-    V.extend([(x, y, z), (x + s, y, z), (x, y, z + s)]); N.extend([(0, 1, 0)] * 3); T.extend([(0, 0)] * 3)
-    F.append((b, b + 2, b + 1)); P.append(0)
+    V.extend([(x, y, z), (x + s, y + 0.8, z), (x, y, z + s)])   # cada caco com uma ponta para cima
+    F.append((b, b + 2, b + 1))
 for i in range(40):
     tri(0.1 + (i % 6) * 0.6, 0.1 + (i // 6) * 0.5)      # celula (0,0) da grade de 4 m: densa
 for i in range(5):
     tri(4.1 + i * 0.6, 0.1)                              # celula (1,0): poucos
 for i in range(40):
     tri(8.1 + (i % 6) * 0.6, 0.1 + (i // 6) * 0.5)      # celula (2,0): densa, mas preservada
-F2, P2, n = g.limpar_piso(V, N, T, F, P, praca=(-20, 20, -20, 20), preservar=[(8, 12, 0, 4)],
-                          uv=(0.4, 0.6), celula=4, densidade=30)
-assert n == 1                                          # um remendo
-assert len(F2) == 5 + 40 + 2 and len(P2) == len(F2)   # 40 cacos sairam, 2 triangulos do remendo
-rem = [V[i] for f in F2[-2:] for i in f]
-assert all(0 <= p[0] <= 4 and 0 <= p[2] <= 4 and abs(p[1] - 0.15) < 1e-9 for p in rem)   # 5 cm abaixo
-assert all(T[i] == (0.4, 0.6) and N[i] == (0, 1, 0) for f in F2[-2:] for i in f)
+antes = list(V)
+n = g.achatar_piso(V, F, praca=(-20, 20, -20, 20), preservar=[(8, 12, 0, 4)], celula=4, densidade=15)
+assert n == 1 and len(V) == len(antes)                     # nada novo, nada apagado
+mediana = sorted((sum(antes[i][1] for i in f) / 3) for f in F[:40])[20]
+assert all(abs(V[i][1] - mediana) < 1e-9 for f in F[:40] for i in f)   # tudo na mesma altura
+assert all((V[i][0], V[i][2]) == (antes[i][0], antes[i][2]) for f in F[:40] for i in f)   # x, z iguais
+assert V[120:] == antes[120:] and V[40 * 3:45 * 3] == antes[120:135]    # os outros nao mexem
 print('OK piso')
 
 # uv_por_cima: o uv do triangulo antigo mais alto que cobre (x, z), interpolado no ponto
