@@ -119,7 +119,40 @@ def _mais_perto_no_segmento(p, a, b):
     return tuple(a[k] + t * ab[k] for k in range(3))
 
 
-def costurar(V, F, pedaco, raio=2.5):
+def blocos(V, F, pedaco, minimo):
+    """Divide cada pedaco nos blocos soltos dele (triangulos ligados por aresta). Devolve um id
+    (pedaco, ordem) por triangulo: blocos com pelo menos `minimo` triangulos ganham ordem 0, 1, 2...
+    do maior para o menor; os menores (cacos soltos) ficam juntos com a ultima ordem.
+    Assim a costura tambem fecha fendas DENTRO de um pedaco, entre blocos grandes dele."""
+    from collections import Counter
+    chave = lambda p: (round(p[0], 3), round(p[1], 3), round(p[2], 3))
+    pai = list(range(len(F)))
+
+    def raiz(x):
+        while pai[x] != x:
+            pai[x] = pai[pai[x]]
+            x = pai[x]
+        return x
+
+    dono = {}
+    for k, f in enumerate(F):
+        for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
+            e = (pedaco[k], frozenset((chave(V[a]), chave(V[b]))))
+            if e in dono:
+                pai[raiz(k)] = raiz(dono[e])
+            else:
+                dono[e] = k
+    tam = Counter(raiz(k) for k in range(len(F)))
+    ordem, proximo = {}, Counter()
+    for r, n in sorted(tam.items(), key=lambda rn: -rn[1]):
+        if n >= minimo:
+            c = pedaco[r]
+            ordem[r] = proximo[c]
+            proximo[c] += 1
+    return [(pedaco[k], ordem.get(raiz(k), proximo[pedaco[k]])) for k in range(len(F))]
+
+
+def costurar(V, F, pedaco, raio=2.5, minimo_bloco=300):
     """Fecha as frestas entre pedacos: o modelo vem em pedacos cortados pelo Simplygon e as
     bordas de pedacos vizinhos nao se encontram (0,5 a 5 m de fresta; o ceu aparece por elas).
     1a passada: cada vertice de borda vai para o ponto mais proximo (ate `raio`) de uma ARESTA de
@@ -128,9 +161,12 @@ def costurar(V, F, pedaco, raio=2.5):
     2a passada: os vertices de borda do lado que ficou parado vao para as arestas (ja movidas)
        do outro lado. Isso fecha a fenda em "T" que sobra quando um lado tem um vertice no meio
        da borda e o outro nao.
+    Antes, cada pedaco e dividido nos seus blocos soltos grandes (ver blocos()), porque ha fendas
+    dentro de um mesmo pedaco, entre dois blocos dele.
     Altera V; devolve quantos vertices moveu."""
     from collections import Counter, defaultdict
     chave = lambda p: (round(p[0], 3), round(p[1], 3), round(p[2], 3))
+    pedaco = blocos(V, F, pedaco, minimo_bloco)
     uso = Counter()
     for k, f in enumerate(F):
         for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
@@ -201,6 +237,57 @@ def fundo(V, N, T, ret, uv):
     return [(base, base + 3, base + 2), (base, base + 2, base + 1)]
 
 
+def piramide_limpa(V, N, T, faces):
+    """A piramide da fotogrametria tem poucos triangulos e uma dobra onde dois blocos se encontram.
+    Troca por 4 faces retas: base = caixa envolvente dos triangulos antigos no chao (y = 0), apice
+    no meio dela na altura maxima, normal de cada face para fora. Cada face usa a textura da malha
+    de vidro (desenhar_vidro) inteira: base nos cantos de baixo, apice no meio do topo.
+    Acrescenta os vertices em V/N/T e devolve as 4 faces novas."""
+    idx = {i for f in faces for i in f}
+    x0, x1 = min(V[i][0] for i in idx), max(V[i][0] for i in idx)
+    z0, z1 = min(V[i][2] for i in idx), max(V[i][2] for i in idx)
+    apice = ((x0 + x1) / 2, max(V[i][1] for i in idx), (z0 + z1) / 2)
+    meio = (apice[0], apice[1] / 2, apice[2])
+    cantos = [(x0, 0, z0), (x1, 0, z0), (x1, 0, z1), (x0, 0, z1)]
+    novas = []
+    for k in range(4):
+        a, b, c = cantos[k], cantos[(k + 1) % 4], apice
+        ua, ub = (0, 1), (1, 1)   # padrao do glTF (v para baixo): a base fica embaixo da imagem
+        u = [b[j] - a[j] for j in range(3)]
+        w = [c[j] - a[j] for j in range(3)]
+        n = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+        centro = [(a[j] + b[j] + c[j]) / 3 - meio[j] for j in range(3)]
+        if sum(n[j] * centro[j] for j in range(3)) < 0:   # apontando para dentro: inverte a ordem
+            a, b = b, a
+            ua, ub = ub, ua
+            n = tuple(-x for x in n)
+        tam = math.sqrt(sum(x * x for x in n))
+        n = tuple(x / tam for x in n)
+        base = len(V)
+        V.extend([a, b, c])
+        N.extend([n] * 3)
+        T.extend([ua, ub, (0.5, 0)])
+        novas.append((base, base + 1, base + 2))
+    return novas
+
+
+def desenhar_vidro(caminho, lado=1024, fileiras=18):
+    """Textura de uma face da piramide: vidro azulado com a malha dos caixilhos (a piramide real
+    tem 18 fileiras de losangos). Na imagem o apice fica no meio do topo e a base embaixo; as
+    linhas seguem as duas arestas inclinadas e a base, formando losangos e triangulos. O que sai
+    do triangulo da face nunca e amostrado (os uv so cobrem o triangulo)."""
+    from PIL import Image, ImageDraw
+    img = Image.new('RGB', (lado, lado), (150, 172, 188))
+    d = ImageDraw.Draw(img)
+    cor, w = (70, 78, 88), max(2, lado // 256)
+    for i in range(fileiras + 1):
+        x = i / fileiras * lado
+        d.line([(x, lado), (x + lado / 2, 0)], fill=cor, width=w)   # paralela a aresta esquerda
+        d.line([(x, lado), (x - lado / 2, 0)], fill=cor, width=w)   # paralela a aresta direita
+        d.line([(0, x), (lado, x)], fill=cor, width=w)              # horizontal
+    img.save(caminho)
+
+
 def uv_do_piso(V, T, F, ret):
     """Mediana do uv dos triangulos rentes ao chao (|y| < 0.5) num trecho de piso da praca."""
     x0, x1, z0, z1 = ret
@@ -235,8 +322,8 @@ def escrever_obj(saida, V, N, T, grupos, partes, nome_textura):
     vidro = {p['nome'] for p in partes if p.get('vidro')}
     with open(os.path.join(saida, 'louvre.mtl'), 'w') as m:
         m.write('# gerado por tools/gltf_para_obj.py\n')
-        for nome, d in (('pedra', 1.0), ('vidro', 0.55)):
-            m.write(f'newmtl {nome}\nKa 1 1 1\nKd 1 1 1\nKs 0 0 0\nd {d}\nmap_Kd {nome_textura}\n\n')
+        for nome, d, tex in (('pedra', 1.0, nome_textura), ('vidro', 0.55, 'vidro.png')):
+            m.write(f'newmtl {nome}\nKa 1 1 1\nKd 1 1 1\nKs 0 0 0\nd {d}\nmap_Kd {tex}\n\n')
     usados = {}   # indice original -> indice no .obj (1-based); so os vertices que sobraram
     for fs in grupos.values():
         for f in fs:
@@ -318,12 +405,17 @@ def main():
         print('mapa em', args.saida)
         return
     grupos = separar(V, F, PARTES, RAIO_MAX)
+    if grupos.get('piramide'):
+        grupos['piramide'] = piramide_limpa(V, N, T, grupos['piramide'])
+        a = V[grupos['piramide'][0][2]]
+        print(f'piramide refeita: apice em ({a[0]:.1f}, {a[1]:.1f}, {a[2]:.1f})')
     grupos.setdefault('entorno', []).extend(fundo(V, N, T, RETANGULO_FUNDO, uv_do_piso(V, T, F, PISO_AMOSTRA)))
     from PIL import Image
     nome_tex = 'louvre.jpg'
     os.makedirs(args.saida, exist_ok=True)
     Image.open(textura).convert('RGB').resize((args.textura, args.textura), Image.LANCZOS) \
         .save(os.path.join(args.saida, nome_tex), quality=90)
+    desenhar_vidro(os.path.join(args.saida, 'vidro.png'))
     nv = escrever_obj(args.saida, V, N, T, grupos, PARTES, nome_tex)
     for nome in sorted(grupos):
         print(f'  {nome:20s} {len(grupos[nome]):8d} triangulos')

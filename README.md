@@ -108,9 +108,13 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
   borda de um pedaço de índice menor; depois o lado que ficou parado é achatado sobre as arestas do
   outro, o que fecha a fenda em "T" (um lado tem um vértice no meio da borda e o outro não). Só um
   lado se mexe por passada — se os dois andassem um para o outro, só trocariam de lugar.
-  Sobraram fendas **dentro** de um mesmo pedaço, que não dá para costurar sem colapsar a borda; para
-  elas, o script põe um plano com a cor do piso logo abaixo do ponto mais baixo do palácio: ele não
-  esconde nada e só aparece pelas fendas. Onde os pedaços tinham alturas diferentes fica um degrau.
+  Também havia fendas **dentro** de um mesmo pedaço: ele é formado por vários blocos soltos (o
+  pedaço 3 tem 416). Os blocos com 300 triângulos ou mais passam a contar como pedaços separados na
+  costura. Para o que ainda sobra, o script põe um plano com a cor do piso logo abaixo do ponto mais
+  baixo do palácio: ele não esconde nada e só aparece pelas fendas.
+- **A pirâmide da fotogrametria estava torta.** Tinha só 282 triângulos e uma dobra onde dois blocos
+  se encontram. O script troca por uma pirâmide geométrica de 4 faces, com a base e a altura medidas
+  no próprio modelo (21 m), e desenha a textura do vidro com a malha de losangos (18 fileiras).
 - **Arquivo grande demais para o GitHub.** O `.obj` ficou com 155 MB. Ele fica fora do Git e cada
   integrante gera o seu com o script; a cidade a mais de 300 m é descartada para aliviar.
 - **Escala.** As câmeras foram feitas primeiro para uma cena provisória de ~60 m; com o modelo real
@@ -125,9 +129,9 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
 
 - **Recorte das partes**: hoje é por retângulos, então as bordas das partes encostadas no chão ficam
   "quadradas". Dá para recortar à mão no Blender, ou usar polígonos em vez de retângulos no script.
-- **Qualidade de perto**: a fotogrametria fica borrada a menos de ~20 m e a pirâmide tem poucos
-  triângulos. Dá para trocar a pirâmide por uma modelada (há uma de licença CC BY no Sketchfab) ou
-  aumentar a textura (o original tem 4096 px; usamos 2048).
+- **Qualidade de perto**: a fotogrametria fica borrada a menos de ~20 m e o chão em volta da
+  pirâmide tem cacos soltos (os espelhos d'água mal capturados). Dá para aumentar a textura
+  (o original tem 4096 px; usamos 2048) e refazer as pirâmides menores do mesmo jeito que a grande.
 - **Desempenho**: *display lists* são do OpenGL antigo; com mais tempo, *vertex buffer objects* e
   descarte de partes fora da visão (*frustum culling*).
 - **Colisão** na câmera livre (hoje ela atravessa paredes).

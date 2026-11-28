@@ -65,3 +65,37 @@ assert all(N[i] == (0, 1, 0) and T[i] == (0.25, 0.75) for f in faces for i in f)
 a, b, c = (V[i] for i in faces[0])                                 # sentido anti-horario visto de cima
 assert (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]) < 0
 print('OK fundo')
+
+# fenda dentro de um mesmo pedaco: dois blocos soltos (sem aresta em comum) do pedaco 0.
+# Cada bloco grande conta como um pedaco separado; o maior fica parado e o menor encosta nele.
+V = [(0, 0, 0), (10, 0, 0), (0, 0, 10), (10, 0, 10),            # bloco A: 2 triangulos
+     (0, 0, -0.5), (10, 0, -0.5), (5, 0, -10)]                  # bloco B: 1 triangulo
+F = [(0, 1, 2), (1, 3, 2), (4, 5, 6)]
+assert g.costurar(V, F, [0, 0, 0], raio=2.5, minimo_bloco=1) == 2
+assert V[4] == (0, 0, 0) and V[5] == (10, 0, 0) and V[0] == (0, 0, 0)
+
+# blocos pequenos (abaixo do minimo) nao viram pedaco proprio: continuam como antes
+V = [(0, 0, 0), (10, 0, 0), (0, 0, 10), (0, 0, -0.5), (10, 0, -0.5), (5, 0, -10)]
+assert g.costurar(V, [(0, 1, 2), (3, 4, 5)], [0, 0], raio=2.5, minimo_bloco=300) == 0
+print('OK blocos')
+
+# piramide_limpa: troca os triangulos tortos da fotogrametria por 4 faces retas com a mesma base e altura
+V = [(-10, 0, -8), (12, 0, -8), (12, 0, 14), (-10, 0, 14), (1, 20, 3), (0, 9, 0)]
+N = [(0, 1, 0)] * 6
+T = [(0.3, 0.6)] * 6
+faces = g.piramide_limpa(V, N, T, [(0, 1, 4), (1, 2, 4), (2, 3, 5), (3, 0, 4)])
+assert len(faces) == 4
+topo = [V[i] for f in faces for i in f if V[i][1] > 0]
+assert topo and all(p == (1, 20, 3) for p in topo)                 # apice no meio da base, na altura maxima
+base = {V[i] for f in faces for i in f if V[i][1] == 0}
+assert base == {(-10, 0, -8), (12, 0, -8), (12, 0, 14), (-10, 0, 14)}
+for f in faces:                                                    # normais para fora e para cima
+    n = N[f[0]]
+    meio = [sum(V[i][k] for i in f) / 3 - (1, 10, 3)[k] for k in range(3)]
+    assert n[1] > 0 and sum(n[k] * meio[k] for k in range(3)) > 0
+# cada face usa a textura da malha de vidro inteira: base nos cantos de baixo, apice no meio do topo
+# (T no padrao do glTF, v para baixo: o .obj grava 1 - v)
+for f in faces:
+    assert sorted(T[i] for i in f) == [(0, 1), (0.5, 0), (1, 1)]
+    assert T[[i for i in f if V[i][1] > 0][0]] == (0.5, 0)
+print('OK piramide')
