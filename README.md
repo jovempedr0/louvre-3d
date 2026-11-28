@@ -1,6 +1,176 @@
 # Louvre 3D
 
-Projeto final de Computação Gráfica (UFPB 2026.2): o Museu do Louvre em 3D com OpenGL 2.1,
-para passear (câmeras, visita guiada, dia/noite) e explorar (clicar numa parte e ler a história dela).
+Projeto final de Computação Gráfica (UFPB 2026.2, prof. Davi Santos).
 
-Em construção. O design está em `docs/superpowers/specs/`.
+> 🚧 README em construção: as seções marcadas com **(a fazer)** são preenchidas conforme cada frente termina.
+
+![Câmera orbital sobre a Cour Napoléon](docs/imagens/orbital.png)
+
+## O que o programa faz
+
+Mostra o **Museu do Louvre** em 3D, em OpenGL 2.1 (pipeline fixo) com C++ e GLUT, para:
+
+- **passear**: quatro câmeras (orbital, vista de cima ortográfica, livre em primeira pessoa e uma
+  visita guiada que percorre a Cour Napoléon por curvas de Bézier); ciclo de dia e noite com
+  holofotes **(a fazer)**;
+- **explorar**: clicar numa parte do museu (pirâmide, alas, pavilhão…) e ler a história dela num
+  painel na tela **(a fazer)**; separar as partes numa vista explodida **(a fazer)**.
+
+O modelo é uma fotogrametria do Louvre real (583 mil triângulos, com textura), convertido por um
+script nosso que separa as partes clicáveis.
+
+## Como compilar e executar
+
+Dependências:
+
+- **macOS**: Xcode Command Line Tools (`xcode-select --install`); OpenGL e GLUT já vêm no sistema.
+- **Linux**: `sudo apt install build-essential freeglut3-dev`.
+- **Python 3 + Pillow** (`pip install pillow`), só para converter o modelo.
+
+### 1. Gerar o modelo (uma vez)
+
+O modelo **"THE LOUVRE"**, de [PeeJaa](https://sketchfab.com/PeeJaa) no Sketchfab
+([link](https://sketchfab.com/3d-models/the-louvre-ba3832a7b1d64c94bffd0692ca63b5a2), licença
+Sketchfab Standard), não está no repositório: o `.obj` tem 155 MB e o GitHub aceita até 100 MB por arquivo.
+
+1. Baixar o modelo no formato **glTF** (precisa de conta no Sketchfab) e descompactar em `~/Downloads/the_louvre`.
+2. De dentro desta pasta:
+
+```bash
+python3 tools/gltf_para_obj.py ~/Downloads/the_louvre assets/louvre
+```
+
+Leva ~80 s. `--piramide losangos` ou `--piramide original` trocam a versão da pirâmide (ver
+"Principais problemas encontrados").
+
+Sem esse passo o programa abre mesmo assim, com uma cena provisória (blocos), e avisa no terminal.
+
+### 2. Compilar e rodar
+
+Sempre de dentro desta pasta (os arquivos do modelo são lidos por caminho relativo):
+
+```bash
+make run
+```
+
+Outros alvos: `make` (só compila), `make testes` (testes das partes que não precisam de janela),
+`make clean`. Os testes do conversor rodam com `python3 tests/test_gltf_para_obj.py`.
+
+### Teclas
+
+| Tecla | Ação |
+|---|---|
+| `1` | câmera orbital: arrastar com o mouse gira, `+`/`-` aproxima/afasta |
+| `2` | vista de cima (ortográfica): mostra o caminho da visita guiada; `+`/`-` zoom |
+| `3` | câmera livre: `w a s d` anda, `q`/`e` sobe/desce, arrastar olha em volta |
+| `4` | visita guiada: espaço pausa, `+`/`-` muda a velocidade |
+| `n`, `[`, `]` | ciclo dia/noite automático, voltar/avançar a hora **(a fazer)** |
+| `f`, `l`, `t` | FLAT/SMOOTH, holofotes, texturas **(a fazer)** |
+| `x`, `z` | vista explodida, liga/desliga z-buffer **(a fazer)** |
+| clique | seleciona uma parte e mostra a história dela **(a fazer)** |
+| `h` | ajuda na tela **(a fazer)** |
+| `Esc` | sai |
+
+## Elementos de cada atividade prática
+
+| Prática | Elemento no projeto | Onde | Estado |
+|---|---|---|---|
+| 01 Introdução ao OpenGL | janela GLUT com double buffer e z-buffer, laço de `display`/`idle`, primitivas (chão e cena provisória) | `main.cpp`, `cena.cpp` | ✅ |
+| 02 Visualização 3D | `gluLookAt` em quatro câmeras; `gluPerspective` × `glOrtho` (vista de cima); vetor *up* (0,0,−1) olhando para baixo | `camera.cpp` | ✅ |
+| 03 Transformações e visibilidade | vista explodida com `glPushMatrix`/`glTranslatef`; liga/desliga z-buffer; vidro da pirâmide com *blending* | `main.cpp`, `explodida.h` | a fazer |
+| 04 Iluminação e sombreamento | sol direcional girando (dia/noite), holofotes *spot*, FLAT × SMOOTH | `luz.cpp` | a fazer (hoje há uma luz provisória) |
+| 05 Texturas | textura da fotogrametria com `stb_image` e mipmaps; chão xadrez procedural | `textura.cpp`, `modelo.cpp` | parcial: a textura do modelo já aparece |
+| 06 Curvas paramétricas | visita guiada por 2 Bézier cúbicas com continuidade C1, avaliada por Bernstein; caminho desenhado com `glMap1f` | `bezier.cpp`, `camera.cpp` | ✅ |
+
+Também usamos *display lists* (exemplo `list.c` do redbook) para desenhar os 583 mil triângulos a ~105 fps.
+
+## Como o código está organizado
+
+```
+src/main.cpp        janela, teclado/mouse e ordem de desenho
+src/camera.*        as quatro câmeras e a visita guiada            (Frente 1)
+src/bezier.*        avaliação e desenho do caminho de Bézier       (Frente 1)
+src/modelo.*        leitura do .obj por partes, display lists      (Frente 3)
+src/textura.*       imagem → textura OpenGL                        (Frente 2)
+src/cena.*          chão da cena provisória
+tools/gltf_para_obj.py   converte o glTF do Sketchfab no .obj com as partes
+tests/              testes (C++ com assert, e Python para o conversor)
+third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
+```
+
+## Principais problemas encontrados
+
+- **O modelo não vinha dividido nas partes do museu.** O glTF do Sketchfab tem 49 pedaços cortados
+  por região pela ferramenta de otimização (Simplygon), e a pirâmide fica misturada com o chão da praça.
+  Solução: o script `gltf_para_obj.py` gira o modelo para alinhar as alas com os eixos, põe a origem
+  na pirâmide e manda cada triângulo para a parte cujo retângulo (no chão) e faixa de altura contêm o
+  centro dele. As regiões foram medidas num mapa de alturas gerado pelo próprio script (`--mapa`).
+- **Frestas no chão (o céu aparecia por elas).** Os 49 pedaços do modelo não se encostam: entre
+  pedaços vizinhos sobram frestas de 0,5 a 5 m. O script agora "costura" o modelo em duas passadas:
+  cada vértice de borda de um pedaço vai para o ponto mais próximo (até 2,5 m) de uma **aresta** de
+  borda de um pedaço de índice menor; depois o lado que ficou parado é achatado sobre as arestas do
+  outro, o que fecha a fenda em "T" (um lado tem um vértice no meio da borda e o outro não). Só um
+  lado se mexe por passada — se os dois andassem um para o outro, só trocariam de lugar.
+  Também havia fendas **dentro** de um mesmo pedaço: ele é formado por vários blocos soltos (o
+  pedaço 3 tem 416). Os blocos com 300 triângulos ou mais passam a contar como pedaços separados na
+  costura. Para o que ainda sobra, o script põe um plano com a cor do piso logo abaixo do ponto mais
+  baixo do palácio: ele não esconde nada e só aparece pelas fendas.
+- **Cacos no chão.** Os espelhos d'água mal capturados viraram estilhaços em volta da pirâmide. O
+  script apaga os blocos soltos pequenos da Cour Napoléon (preservando as pirâmides menores e a
+  estátua) e, onde o piso tem triângulos pequenos demais (≥ 15 numa célula de 4 m), **achata** esses
+  triângulos na altura mediana da célula e vira as normais deles para cima (com as normais tortas
+  cada caco recebia uma luz diferente e o trecho continuava parecendo estilhaçado): as pontas somem
+  e a textura da foto continua. Também apaga o que está abaixo de −1,2 m na praça — pedaços do
+  saguão embaixo da pirâmide e do fundo dos espelhos d'água que atravessavam o piso. Por fim,
+  **nivela** o chão da praça: como piso (−0,36 m) e espelhos d'água (−0,3 m) estão praticamente na
+  mesma altura, todo triângulo rente ao chão vai para a mesma altura com a normal para cima, e a
+  base da pirâmide desce junto. O chão vira uma superfície só, com a textura da foto. A primeira
+  tentativa trocava esses trechos por um remendo liso de cor única, mas de cima apareciam quadrados
+  chapados — ficou pior que os cacos.
+- **A pirâmide da fotogrametria estava torta.** Tinha só 282 triângulos e uma dobra onde dois blocos
+  se encontram. O script troca por uma pirâmide geométrica de 4 faces, com a base e a altura medidas
+  no próprio modelo (21 m), e "assa" nela a cor da fotogrametria: para cada pixel de cada face, olha
+  de cima, acha o triângulo da pirâmide antiga logo acima e copia a cor dele na textura original
+  (`piramide.png`, um quadro por face). A forma fica reta e a cor combina com o resto da cena.
+  Testamos também uma versão com a malha de losangos desenhada (`--piramide losangos`) e a original
+  com a dobra (`--piramide original`); o grupo escolheu a "assada" (`--piramide foto`, o padrão).
+  Ela parecia "chapada" porque a luz provisória somava ambiente 0,55 com a difusa padrão (1,0) e
+  saturava no branco; baixamos a difusa e o sol veio para o lado.
+- **Arquivo grande demais para o GitHub.** O `.obj` ficou com 155 MB. Ele fica fora do Git e cada
+  integrante gera o seu com o script; a cidade a mais de 300 m é descartada para aliviar.
+- **Escala.** As câmeras foram feitas primeiro para uma cena provisória de ~60 m; com o modelo real
+  (em metros, ~600 m de diâmetro) a visita passava por dentro das alas. Ajustamos o caminho para
+  caber na Cour Napoléon, a 20–40 m de altura, e criamos testes que garantem isso.
+- **Visita "dando salto".** Se a janela travar (arrastar, minimizar), o intervalo entre quadros fica
+  enorme e a câmera pulava para a frente. Agora o passo de tempo é limitado a 0,1 s.
+- **Testar sem clicar.** Para conferir as câmeras renderizamos imagens fora da tela com `glReadPixels`.
+- *(as outras frentes acrescentam aqui)*
+
+## O que pode ser melhorado
+
+- **Recorte das partes**: hoje é por retângulos, então as bordas das partes encostadas no chão ficam
+  "quadradas". Dá para recortar à mão no Blender, ou usar polígonos em vez de retângulos no script.
+- **Qualidade de perto**: a fotogrametria fica borrada a menos de ~20 m e o chão em volta da
+  pirâmide tem cacos soltos (os espelhos d'água mal capturados). Dá para aumentar a textura
+  (o original tem 4096 px; usamos 2048) e refazer as pirâmides menores do mesmo jeito que a grande.
+- **Desempenho**: *display lists* são do OpenGL antigo; com mais tempo, *vertex buffer objects* e
+  descarte de partes fora da visão (*frustum culling*).
+- **Colisão** na câmera livre (hoje ela atravessa paredes).
+- *(as outras frentes acrescentam aqui)*
+
+## O que cada integrante fez
+
+| Integrante | Frente | O que fez |
+|---|---|---|
+| Pedro Lucas | 1 — Câmeras e visita (práticas 02 e 06) | base do projeto (janela, Makefile, testes); câmeras orbital, de cima, livre e visita guiada em Bézier; script de conversão do modelo; carregamento do modelo por partes |
+| *(nome)* | 2 — Luz e texturas (práticas 04 e 05) | **(a fazer)** |
+| *(nome)* | 3 — Modelo, picking e explodida (prática 03) | **(a fazer)** |
+
+## Créditos
+
+- Modelo 3D: "THE LOUVRE", por PeeJaa — Sketchfab, licença Sketchfab Standard.
+- [tinyobjloader](https://github.com/tinyobjloader/tinyobjloader) v1.0.6 (MIT) e
+  [stb_image](https://github.com/nothings/stb) (domínio público).
+- Exemplos do *OpenGL Programming Guide* (redbook) usados nas aulas práticas.
+
+![Câmera livre, vista do oeste](docs/imagens/livre.png)

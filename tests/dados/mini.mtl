@@ -1,0 +1,6 @@
+newmtl pedra
+Kd 1 1 1
+d 1.0
+newmtl vidro
+Kd 1 1 1
+d 0.55
