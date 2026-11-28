@@ -5,3 +5,4 @@
 # material do professor fica so local
 docs/*.pdf
 .claude
+/assets/louvre/

@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""
+gltf_para_obj.py - converte o modelo do Louvre (glTF do Sketchfab) no .obj que o programa le.
+
+O modelo vem em 49 pedacos espaciais (Object_0..48) que nao correspondem as partes do museu.
+Aqui cada triangulo vai para a parte cuja regiao (retangulo no chao + faixa de altura)
+contem o centro dele; o que nao cai em nenhuma regiao vira "entorno".
+
+Uso (de dentro de projetoFinal/):
+  python3 tools/gltf_para_obj.py ~/Downloads/the_louvre assets/louvre            # gera o .obj
+  python3 tools/gltf_para_obj.py ~/Downloads/the_louvre /tmp/mapa.png --mapa     # vista de cima com as regioes
+
+Saida: louvre.obj, louvre.mtl e a textura (reduzida para --textura px).
+Modelo: "THE LOUVRE" por PeeJaa, https://sketchfab.com/3d-models/the-louvre-ba3832a7b1d64c94bffd0692ca63b5a2
+(licenca Sketchfab Standard).
+"""
+import argparse
+import json
+import math
+import os
+import struct
+import sys
+
+# Coordenadas ja recentradas (ver CENTRO): x para a direita, z para baixo no mapa, y para cima.
+# Cada parte: nome no .obj, retangulo (xmin, xmax, zmin, zmax), altura minima do centro do
+# triangulo (para separar o predio do chao da praca) e se e vidro.
+# A ordem importa: a primeira regiao que contem o triangulo fica com ele.
+# Medido no mapa de alturas (--mapa --area): o chao da praca fica em y = 0.
+PARTES = [
+    {'nome': 'piramide',          'ret': (-15, 21, -18, 18),   'ymin': 0.3, 'vidro': True},
+    {'nome': 'piramide_menor_1',  'ret': (-5, 9, -52, -38),    'ymin': 0.3},   # norte
+    {'nome': 'piramide_menor_2',  'ret': (41, 55, -7, 7),      'ymin': 0.3},   # leste
+    {'nome': 'piramide_menor_3',  'ret': (-4, 10, 38, 52),     'ymin': 0.3},   # sul
+    {'nome': 'pavillon_horloge',  'ret': (126, 155, -12, 12),  'ymin': 1.0},
+    {'nome': 'ala_sully',         'ret': (120, 165, -75, 75),  'ymin': 1.0},
+    {'nome': 'ala_richelieu',     'ret': (-88, 122, -142, -58), 'ymin': 1.0},
+    {'nome': 'ala_denon',         'ret': (-88, 124, 60, 140),  'ymin': 1.0},
+    {'nome': 'cour_napoleon',     'ret': (-88, 120, -58, 60)},   # o chao da praca
+]
+
+CENTRO = (-135.0, 33.5, -51.0)   # ponto do modelo original que vira a origem: meio da piramide, no chao
+ANGULO = 20.5                    # graus em volta de y para deixar as alas paralelas ao eixo x (1 unidade = 1 m)
+RAIO_MAX = 300.0           # triangulos alem disso (no plano xz) sao descartados: a cidade em volta pesa e nao aparece
+
+TIPOS = {5126: ('f', 4), 5125: ('I', 4), 5123: ('H', 2), 5121: ('B', 1)}
+NCOMP = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
+
+
+def ler_accessor(g, binario, i):
+    """Le um accessor do glTF como lista de tuplas (ou de numeros, se escalar)."""
+    a = g['accessors'][i]
+    bv = g['bufferViews'][a['bufferView']]
+    fmt, tam = TIPOS[a['componentType']]
+    n = NCOMP[a['type']]
+    passo = bv.get('byteStride', tam * n)
+    base = bv.get('byteOffset', 0) + a.get('byteOffset', 0)
+    s = struct.Struct('<' + fmt * n)
+    out = [s.unpack_from(binario, base + k * passo) for k in range(a['count'])]
+    return [v[0] for v in out] if n == 1 else out
+
+
+def mat_mult(a, b):
+    """Produto de matrizes 4x4 em ordem coluna (como o glTF guarda)."""
+    return [sum(a[r + 4 * k] * b[k + 4 * c] for k in range(4)) for c in range(4) for r in range(4)]
+
+
+def mat_no(n):
+    if 'matrix' in n:
+        return list(n['matrix'])
+    # shortcut: o modelo do Sketchfab so usa 'matrix'; TRS nao e suportado
+    if any(k in n for k in ('translation', 'rotation', 'scale')):
+        sys.exit('erro: no com translation/rotation/scale nao suportado')
+    return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+
+
+def aplicar(m, p, w):
+    x, y, z = p
+    return (m[0] * x + m[4] * y + m[8] * z + m[12] * w,
+            m[1] * x + m[5] * y + m[9] * z + m[13] * w,
+            m[2] * x + m[6] * y + m[10] * z + m[14] * w)
+
+
+def carregar(pasta):
+    """Devolve (vertices, normais, uvs, triangulos, caminho_da_textura) em coordenadas do mundo."""
+    g = json.load(open(os.path.join(pasta, 'scene.gltf')))
+    binario = open(os.path.join(pasta, g['buffers'][0]['uri']), 'rb').read()
+    V, N, T, F = [], [], [], []
+
+    def visitar(i, pai):
+        no = g['nodes'][i]
+        m = mat_mult(pai, mat_no(no))
+        if 'mesh' in no:
+            for p in g['meshes'][no['mesh']]['primitives']:
+                at = p['attributes']
+                base = len(V)
+                V.extend(aplicar(m, v, 1) for v in ler_accessor(g, binario, at['POSITION']))
+                N.extend(aplicar(m, v, 0) for v in ler_accessor(g, binario, at['NORMAL']))
+                T.extend(ler_accessor(g, binario, at['TEXCOORD_0']))
+                idx = ler_accessor(g, binario, p['indices'])
+                F.extend((base + idx[k], base + idx[k + 1], base + idx[k + 2]) for k in range(0, len(idx), 3))
+        for c in no.get('children', []):
+            visitar(c, m)
+
+    for r in g['scenes'][g.get('scene', 0)]['nodes']:
+        visitar(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    textura = os.path.join(pasta, g['images'][0]['uri'])
+    return V, N, T, F, textura
+
+
+def parte_do(c, partes):
+    """Nome da parte cujo retangulo/altura contem o ponto c (x, y, z); senao 'entorno'."""
+    x, y, z = c
+    for p in partes:
+        x0, x1, z0, z1 = p['ret']
+        if x0 <= x <= x1 and z0 <= z <= z1 and y >= p.get('ymin', -1e9):
+            return p['nome']
+    return 'entorno'
+
+
+def separar(V, F, partes, raio):
+    """Agrupa os triangulos por parte; descarta os que passam do raio (no plano xz)."""
+    grupos = {}
+    for f in F:
+        c = tuple(sum(V[i][k] for i in f) / 3 for k in range(3))
+        if raio is not None and math.hypot(c[0], c[2]) > raio:
+            continue
+        grupos.setdefault(parte_do(c, partes), []).append(f)
+    return grupos
+
+
+def escrever_obj(saida, V, N, T, grupos, partes, nome_textura):
+    os.makedirs(saida, exist_ok=True)
+    vidro = {p['nome'] for p in partes if p.get('vidro')}
+    with open(os.path.join(saida, 'louvre.mtl'), 'w') as m:
+        m.write('# gerado por tools/gltf_para_obj.py\n')
+        for nome, d in (('pedra', 1.0), ('vidro', 0.55)):
+            m.write(f'newmtl {nome}\nKa 1 1 1\nKd 1 1 1\nKs 0 0 0\nd {d}\nmap_Kd {nome_textura}\n\n')
+    usados = {}   # indice original -> indice no .obj (1-based); so os vertices que sobraram
+    for fs in grupos.values():
+        for f in fs:
+            for i in f:
+                if i not in usados:
+                    usados[i] = len(usados) + 1
+    with open(os.path.join(saida, 'louvre.obj'), 'w') as o:
+        o.write('# Louvre - "THE LOUVRE" por PeeJaa (Sketchfab), convertido por tools/gltf_para_obj.py\n')
+        o.write('mtllib louvre.mtl\n')
+        ordem = sorted(usados, key=usados.get)
+        o.writelines('v %.3f %.3f %.3f\n' % V[i] for i in ordem)
+        o.writelines('vt %.5f %.5f\n' % (T[i][0], 1 - T[i][1]) for i in ordem)   # glTF tem v para baixo
+        o.writelines('vn %.3f %.3f %.3f\n' % N[i] for i in ordem)
+        for nome in sorted(grupos):
+            o.write(f'o {nome}\nusemtl {"vidro" if nome in vidro else "pedra"}\n')
+            for a, b, c in grupos[nome]:
+                a, b, c = usados[a], usados[b], usados[c]
+                o.write(f'f {a}/{a}/{a} {b}/{b}/{b} {c}/{c}/{c}\n')
+    return len(usados)
+
+
+def girar(V, N, centro, angulo):
+    """Leva o centro para a origem e gira em volta de y (as normais so giram)."""
+    c, s = math.cos(math.radians(angulo)), math.sin(math.radians(angulo))
+    V = [((x - centro[0]) * c + (z - centro[2]) * s, y - centro[1], -(x - centro[0]) * s + (z - centro[2]) * c)
+         for x, y, z in V]
+    N = [(x * c + z * s, y, -x * s + z * c) for x, y, z in N]
+    return V, N
+
+
+def desenhar_mapa(saida, V, T, F, textura, partes, area=None, lado=1600):
+    """Vista de cima: cada triangulo pintado com a cor da textura, do mais baixo ao mais alto."""
+    from PIL import Image, ImageDraw
+    tex = Image.open(textura).convert('RGB').resize((512, 512))
+    px = tex.load()
+    if area:
+        x0, x1, z0, z1 = area
+        F = [f for f in F if x0 <= V[f[0]][0] <= x1 and z0 <= V[f[0]][2] <= z1]
+    else:
+        xs = [v[0] for v in V]; zs = [v[2] for v in V]
+        x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
+    esc = lado / max(x1 - x0, z1 - z0)
+    img = Image.new('RGB', (int((x1 - x0) * esc) + 1, int((z1 - z0) * esc) + 1), (30, 30, 30))
+    d = ImageDraw.Draw(img)
+    para_px = lambda x, z: ((x - x0) * esc, (z - z0) * esc)
+    for f in sorted(F, key=lambda f: max(V[i][1] for i in f)):
+        u = sum(T[i][0] for i in f) / 3 % 1; v = sum(T[i][1] for i in f) / 3 % 1
+        d.polygon([para_px(V[i][0], V[i][2]) for i in f], fill=px[int(u * 511), int(v * 511)])
+    # grade com o valor, para achar as coordenadas
+    passo = 50 if (x1 - x0) > 400 else 10
+    for gx in range(int(x0 // passo) * passo, int(x1) + 1, passo):
+        d.line([para_px(gx, z0), para_px(gx, z1)], fill=(255, 255, 0) if gx == 0 else (90, 90, 90))
+        d.text(para_px(gx + 1, z0 + 1), str(gx), fill=(255, 255, 0))
+    for gz in range(int(z0 // passo) * passo, int(z1) + 1, passo):
+        d.line([para_px(x0, gz), para_px(x1, gz)], fill=(255, 255, 0) if gz == 0 else (90, 90, 90))
+        d.text(para_px(x0 + 1, gz + 1), str(gz), fill=(255, 255, 0))
+    for p in partes:
+        a, b, c, e = p['ret']
+        d.rectangle([para_px(a, c), para_px(b, e)], outline=(255, 0, 255), width=2)
+        d.text(para_px(a + 2, c + 2), p['nome'], fill=(255, 0, 255))
+    img.save(saida)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('pasta_gltf')
+    ap.add_argument('saida', help='pasta de saida (ou arquivo .png com --mapa)')
+    ap.add_argument('--mapa', action='store_true', help='so desenha a vista de cima com as regioes')
+    ap.add_argument('--area', type=float, nargs=4, metavar=('X0', 'X1', 'Z0', 'Z1'), help='recorte do mapa')
+    ap.add_argument('--textura', type=int, default=2048, help='lado da textura de saida em px')
+    args = ap.parse_args()
+
+    V, N, T, F, textura = carregar(os.path.expanduser(args.pasta_gltf))
+    V, N = girar(V, N, CENTRO, ANGULO)
+    print(f'{len(V)} vertices, {len(F)} triangulos')
+    if args.mapa:
+        desenhar_mapa(args.saida, V, T, F, textura, PARTES, args.area)
+        print('mapa em', args.saida)
+        return
+    grupos = separar(V, F, PARTES, RAIO_MAX)
+    from PIL import Image
+    nome_tex = 'louvre.jpg'
+    os.makedirs(args.saida, exist_ok=True)
+    Image.open(textura).convert('RGB').resize((args.textura, args.textura), Image.LANCZOS) \
+        .save(os.path.join(args.saida, nome_tex), quality=90)
+    nv = escrever_obj(args.saida, V, N, T, grupos, PARTES, nome_tex)
+    for nome in sorted(grupos):
+        print(f'  {nome:20s} {len(grupos[nome]):8d} triangulos')
+    print(f'{nv} vertices escritos em', os.path.join(args.saida, 'louvre.obj'))
+
+
+if __name__ == '__main__':
+    main()

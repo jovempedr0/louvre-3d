@@ -16,11 +16,11 @@ static Vec3 centro = {0, 0, 0};
 static int larg = 1280, alt = 720;
 
 // orbital: angulos em graus em volta do centro
-static float azimute = 45, elevacao = 25, distancia = 60;
+static float azimute = 45, elevacao = 25, distancia = 160;   // metros: o palacio inteiro cabe na tela
 // de cima: metade da altura visivel no glOrtho
-static float meiaAltura = 70;   // cabe o caminho da visita inteiro (raio ~62 em z)
+static float meiaAltura = 130;   // metros: mostra as tres alas em volta da Cour Napoleon
 // livre: posicao do olho e para onde ele olha (yaw em volta de y, pitch para cima/baixo)
-static Vec3 olho = {0, 1.7f, 25};
+static Vec3 olho = {0, 1.7f, 45};
 static float yaw = 180, pitch = 0;
 // visita guiada
 static std::vector<Vec3> caminho;
@@ -40,24 +40,27 @@ static void logEstado()
 void cameraInit(Vec3 c)
 {
    centro = c;
-   olho = centro + Vec3{0, 1.7f, 25};   // na praca, de frente para a piramide
+   // vista classica: a oeste da piramide, olhando para o Pavillon de l'Horloge (+x)
+   olho = centro + Vec3{-70, 1.7f, 0};
+   yaw = 90; pitch = 5;
    caminho = caminhoVisita(centro);
    logEstado();
 }
 
 std::vector<Vec3> caminhoVisita(Vec3 c)
 {
-   // caminho da pratica 06 em escala maior: 2 cubicas, raio ~45.
+   // Formato do caminho da pratica 06 (2 cubicas), esticado para a Cour Napoleon do
+   // modelo real (em metros): de x = -70 a 100 e |z| <= ~45, sem encostar nas alas.
    // Nas emendas o ponto de antes e o de depois sao opostos (P2-P3 = -(P4-P3)),
    // entao a camera passa sem tranco (continuidade C1). Os pontos de controle
    // internos vao bem alto/baixo porque a curva so chega a ~30% deles:
-   // assim a altura da camera fica entre ~6 e ~15.
-   const float s = 45.0f / 8.0f;
+   // assim a altura fica entre ~20 e ~40 m, acima do chao e abaixo dos telhados.
+   const float sx = 85.0f / 8.0f, sz = 45.0f / 8.25f, meioX = 15;   // a praca vai mais para +x
    const float xz[7][2] = {{8, 0}, {8, 11}, {-8, 11}, {-8, 0}, {-8, -11}, {8, -11}, {8, 0}};
-   const float y[7] = {10.5f, 25.5f, -4.5f, 10.5f, 25.5f, -4.5f, 10.5f};
+   const float y[7] = {30, 64.6f, -4.6f, 30, 64.6f, -4.6f, 30};
    std::vector<Vec3> p;
    for (int i = 0; i < 7; i++)
-      p.push_back(c + Vec3{xz[i][0] * s, y[i], xz[i][1] * s});
+      p.push_back(c + Vec3{meioX + xz[i][0] * sx, y[i], xz[i][1] * sz});
    return p;
 }
 
@@ -85,9 +88,9 @@ void cameraProjecao(int largura, int altura)
    glMatrixMode(GL_PROJECTION);
    glLoadIdentity();
    if (modo == DE_CIMA)   // sem perspectiva: vira uma planta do museu
-      glOrtho(-meiaAltura * aspecto, meiaAltura * aspecto, -meiaAltura, meiaAltura, 1, 400);
+      glOrtho(-meiaAltura * aspecto, meiaAltura * aspecto, -meiaAltura, meiaAltura, 1, 600);
    else
-      gluPerspective(50.0, aspecto, 0.5, 500.0);
+      gluPerspective(50.0, aspecto, 0.5, 1500.0);   // o modelo tem ~600 m de diametro
    glMatrixMode(GL_MODELVIEW);
 }
 
@@ -111,7 +114,7 @@ void cameraAplicar()
    case DE_CIMA:
       // olhando reto para baixo o vup (0,1,0) fica paralelo a direcao de visao,
       // entao usa (0,0,-1), como na pratica 02
-      gluLookAt(centro.x, centro.y + 150, centro.z, centro.x, centro.y, centro.z, 0, 0, -1);
+      gluLookAt(centro.x, centro.y + 300, centro.z, centro.x, centro.y, centro.z, 0, 0, -1);
       break;
    case LIVRE:
       a = olho + frenteLivre();
@@ -133,12 +136,12 @@ bool cameraTecla(unsigned char k)
       bool mais = k != '-';
       if (modo == ORBITAL) {
          distancia *= mais ? 0.9f : 1.1f;
-         if (distancia < 10) distancia = 10;
-         if (distancia > 200) distancia = 200;
+         if (distancia < 20) distancia = 20;
+         if (distancia > 450) distancia = 450;
       } else if (modo == DE_CIMA) {
          meiaAltura *= mais ? 0.9f : 1.1f;
-         if (meiaAltura < 5) meiaAltura = 5;
-         if (meiaAltura > 150) meiaAltura = 150;
+         if (meiaAltura < 10) meiaAltura = 10;
+         if (meiaAltura > 400) meiaAltura = 400;
          cameraProjecao(larg, alt);
       } else if (modo == VISITA) {
          voltasPorSegundo *= mais ? 1.25f : 0.8f;

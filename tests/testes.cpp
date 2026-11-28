@@ -31,7 +31,8 @@ static void testaBezier()
 
 static void testaVisita()
 {
-   // a altura do caminho sobe e desce entre 6 e 15, como pede o plano
+   // a altura do caminho sobe e desce entre 20 e 40 m: acima do chao da fotogrametria,
+   // abaixo do telhado das alas (escala do modelo real; o plano pedia 6-15 para o provisorio)
    std::vector<Vec3> c = caminhoVisita(Vec3{0, 0, 0});
    float ymin = 1e9f, ymax = -1e9f;
    for (int i = 0; i < 1000; i++) {
@@ -39,7 +40,20 @@ static void testaVisita()
       if (y < ymin) ymin = y;
       if (y > ymax) ymax = y;
    }
-   assert(ymin >= 5.5f && ymin <= 7.0f && ymax >= 14.0f && ymax <= 15.5f);
+   float xmin = 1e9f, xmax = -1e9f;
+   for (int i = 0; i < 1000; i++) {
+      float x = pontoCaminho(c, i / 1000.0f).x;
+      if (x < xmin) xmin = x;
+      if (x > xmax) xmax = x;
+   }
+   assert(xmin <= -60 && xmax >= 90);   // percorre a praca quase toda no comprimento
+   assert(ymin >= 19.0f && ymin <= 21.0f && ymax >= 39.0f && ymax <= 41.0f);
+   // e fica dentro da Cour Napoleon do modelo real (alas Richelieu e Denon comecam em |z| ~ 58)
+   for (int i = 0; i < 1000; i++) {
+      Vec3 p = pontoCaminho(c, i / 1000.0f);
+      assert(std::fabs(p.z) <= 50 && p.x >= -80 && p.x <= 110);
+      assert(std::hypot(p.x, p.z) >= 25);   // nao atravessa a piramide (meia base ~18 m)
+   }
    // depois de a janela travar (dt de varios segundos) a camera nao pula
    float t = avancarVisita(0.2f, 1.0f / 40, 5.0f);
    assert(t - 0.2f <= 0.1f / 40 + 1e-6f);
