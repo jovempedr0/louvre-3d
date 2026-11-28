@@ -359,6 +359,83 @@ def piramide_limpa(V, N, T, faces):
     return novas
 
 
+def grade_por_cima(V, faces, celula=2):
+    """Indice dos triangulos por celula do chao (x, z), para achar rapido quem cobre um ponto."""
+    from collections import defaultdict
+    grade = defaultdict(list)
+    for k, f in enumerate(faces):
+        xs = [V[i][0] for i in f]
+        zs = [V[i][2] for i in f]
+        for i in range(math.floor(min(xs) / celula), math.floor(max(xs) / celula) + 1):
+            for j in range(math.floor(min(zs) / celula), math.floor(max(zs) / celula) + 1):
+                grade[(i, j, celula)].append(k)
+    return grade
+
+
+def uv_por_cima(x, z, grade, V, T, faces):
+    """Olhando de cima no ponto (x, z): o uv, interpolado, do triangulo mais alto que cobre o
+    ponto. None se nenhum cobre."""
+    celula = next(iter(grade))[2] if grade else 1
+    melhor, ymax = None, -1e18
+    for k in grade.get((math.floor(x / celula), math.floor(z / celula), celula), ()):
+        a, b, c = (V[i] for i in faces[k])
+        det = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+        if abs(det) < 1e-12:
+            continue   # triangulo em pe (visto de cima e uma linha)
+        w1 = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / det
+        w2 = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / det
+        w0 = 1 - w1 - w2
+        if min(w0, w1, w2) < -1e-9:
+            continue
+        y = w0 * a[1] + w1 * b[1] + w2 * c[1]
+        if y > ymax:
+            ia, ib, ic = faces[k]
+            melhor, ymax = tuple(w0 * T[ia][j] + w1 * T[ib][j] + w2 * T[ic][j] for j in range(2)), y
+    return melhor
+
+
+def assar_foto(V, T, antigas, novas, atlas, saida, lado=512):
+    """Meio-termo da piramide: a forma reta de piramide_limpa com a COR da fotogrametria. Cada face
+    nova ganha um quadro de uma textura 2 x 2; cada pixel do quadro vira um ponto da face, e a cor
+    vem do triangulo da piramide antiga logo acima dele (uv_por_cima) na textura original.
+    Reescreve o T das faces novas para apontar para o quadro de cada uma."""
+    from PIL import Image
+    img_atlas = Image.open(atlas).convert('RGB')
+    W, H = img_atlas.size
+    px_atlas = img_atlas.load()
+    grade = grade_por_cima(V, antigas)
+    q = lado // 2
+    img = Image.new('RGB', (lado, lado))
+    px = img.load()
+    for k, f in enumerate(novas):
+        qx, qy = k % 2, k // 2
+        a, b, c = (V[i] for i in f)          # a e b na base, c no apice (como em piramide_limpa)
+        ua = T[f[0]]                         # (0,1) ou (1,1): diz se a e o canto esquerdo
+        if ua[0] == 1:
+            a, b = b, a
+        cores = []
+        for py in range(q):
+            for pxl in range(q):
+                s, t = (pxl + 0.5) / q, (py + 0.5) / q
+                beta = 1 - t
+                alfa = s - 0.5 * beta
+                p = [a[j] + alfa * (b[j] - a[j]) + beta * (c[j] - a[j]) for j in range(3)]
+                uv = uv_por_cima(p[0], p[2], grade, V, T, antigas)
+                cor = None
+                if uv:
+                    cor = px_atlas[min(W - 1, int(uv[0] % 1 * W)), min(H - 1, int(uv[1] % 1 * H))]
+                    cores.append(cor)
+                px[qx * q + pxl, qy * q + py] = cor or (0, 0, 0)
+        media = tuple(sum(c_[j] for c_ in cores) // max(1, len(cores)) for j in range(3))
+        for py in range(q):                  # pixel sem triangulo antigo em cima: cor media da face
+            for pxl in range(q):
+                if px[qx * q + pxl, qy * q + py] == (0, 0, 0):
+                    px[qx * q + pxl, qy * q + py] = media
+        for i in f:
+            T[i] = ((qx + T[i][0]) / 2, (qy + T[i][1]) / 2)
+    img.save(saida)
+
+
 def desenhar_vidro(caminho, lado=1024, fileiras=18):
     """Textura de uma face da piramide: vidro azulado com a malha dos caixilhos (a piramide real
     tem 18 fileiras de losangos). Na imagem o apice fica no meio do topo e a base embaixo; as
@@ -408,12 +485,12 @@ def separar(V, F, partes, raio):
     return grupos
 
 
-def escrever_obj(saida, V, N, T, grupos, partes, nome_textura):
+def escrever_obj(saida, V, N, T, grupos, partes, nome_textura, textura_vidro='vidro.png'):
     os.makedirs(saida, exist_ok=True)
     vidro = {p['nome'] for p in partes if p.get('vidro')}
     with open(os.path.join(saida, 'louvre.mtl'), 'w') as m:
         m.write('# gerado por tools/gltf_para_obj.py\n')
-        for nome, d, tex in (('pedra', 1.0, nome_textura), ('vidro', 0.55, 'vidro.png')):
+        for nome, d, tex in (('pedra', 1.0, nome_textura), ('vidro', 0.55, textura_vidro)):
             m.write(f'newmtl {nome}\nKa 1 1 1\nKd 1 1 1\nKs 0 0 0\nd {d}\nmap_Kd {tex}\n\n')
     usados = {}   # indice original -> indice no .obj (1-based); so os vertices que sobraram
     for fs in grupos.values():
@@ -485,6 +562,9 @@ def main():
     ap.add_argument('--mapa', action='store_true', help='so desenha a vista de cima com as regioes')
     ap.add_argument('--area', type=float, nargs=4, metavar=('X0', 'X1', 'Z0', 'Z1'), help='recorte do mapa')
     ap.add_argument('--textura', type=int, default=2048, help='lado da textura de saida em px')
+    ap.add_argument('--piramide', choices=('foto', 'losangos', 'original'), default='foto',
+                    help='foto: forma reta com a cor da fotogrametria (padrao); losangos: forma reta '
+                         'com a malha de vidro desenhada; original: a da fotogrametria, com a dobra')
     args = ap.parse_args()
 
     V, N, T, F, P, textura = carregar(os.path.expanduser(args.pasta_gltf))
@@ -493,33 +573,45 @@ def main():
     print(f'{costurar(V, F, P)} vertices costurados entre pedacos')
     # a piramide nova e medida nos triangulos da antiga, entao ela e feita ANTES da limpeza do
     # piso (que apagaria a parte de baixo da antiga e encolheria a nova); a antiga sai de F
-    centro = lambda f: tuple(sum(V[i][k] for i in f) / 3 for k in range(3))
-    eh_piramide = [parte_do(centro(f), PARTES) == 'piramide' for f in F]
-    nova_piramide = piramide_limpa(V, N, T, [f for f, e in zip(F, eh_piramide) if e])
-    F = [f for f, e in zip(F, eh_piramide) if not e]
-    P = [p for p, e in zip(P, eh_piramide) if not e]
-    a = V[nova_piramide[0][2]]
-    print(f'piramide refeita: apice em ({a[0]:.1f}, {a[1]:.1f}, {a[2]:.1f})')
+    nova_piramide, antigas = None, []
+    if args.piramide != 'original':
+        centro = lambda f: tuple(sum(V[i][k] for i in f) / 3 for k in range(3))
+        eh_piramide = [parte_do(centro(f), PARTES) == 'piramide' for f in F]
+        antigas = [f for f, e in zip(F, eh_piramide) if e]
+        nova_piramide = piramide_limpa(V, N, T, antigas)
+        F = [f for f, e in zip(F, eh_piramide) if not e]
+        P = [p for p, e in zip(P, eh_piramide) if not e]
+        a = V[nova_piramide[0][2]]
+        print(f'piramide refeita ({args.piramide}): apice em ({a[0]:.1f}, {a[1]:.1f}, {a[2]:.1f})')
     antes = len(F)
     preservar = [p['ret'] for p in PARTES if p['nome'].startswith('piramide_menor')] + [ESTATUA]
     F, P = remover_cacos(V, F, P, PRACA, preservar=preservar)
     print(f'{antes - len(F)} triangulos de cacos apagados na Cour Napoleon')
+    if args.piramide == 'original':   # a antiga continua: a limpeza nao pode comer a base dela
+        preservar += [p['ret'] for p in PARTES if p['nome'] == 'piramide']
     F, P, n = limpar_piso(V, N, T, F, P, PRACA, preservar, uv_do_piso(V, T, F, PISO_AMOSTRA))
     print(f'{n} trechos de piso com cacos trocados por remendo liso')
     if args.mapa:
-        desenhar_mapa(args.saida, V, T, F + nova_piramide, textura, PARTES, args.area)
+        desenhar_mapa(args.saida, V, T, F + (nova_piramide or []), textura, PARTES, args.area)
         print('mapa em', args.saida)
         return
     grupos = separar(V, F, PARTES, RAIO_MAX)
-    grupos['piramide'] = nova_piramide
+    if nova_piramide:
+        grupos['piramide'] = nova_piramide
     grupos.setdefault('entorno', []).extend(fundo(V, N, T, RETANGULO_FUNDO, uv_do_piso(V, T, F, PISO_AMOSTRA)))
     from PIL import Image
     nome_tex = 'louvre.jpg'
     os.makedirs(args.saida, exist_ok=True)
     Image.open(textura).convert('RGB').resize((args.textura, args.textura), Image.LANCZOS) \
         .save(os.path.join(args.saida, nome_tex), quality=90)
-    desenhar_vidro(os.path.join(args.saida, 'vidro.png'))
-    nv = escrever_obj(args.saida, V, N, T, grupos, PARTES, nome_tex)
+    textura_vidro = nome_tex   # original: a piramide usa a textura da fotogrametria
+    if args.piramide == 'losangos':
+        textura_vidro = 'vidro.png'
+        desenhar_vidro(os.path.join(args.saida, textura_vidro))
+    elif args.piramide == 'foto':
+        textura_vidro = 'piramide.png'
+        assar_foto(V, T, antigas, nova_piramide, textura, os.path.join(args.saida, textura_vidro))
+    nv = escrever_obj(args.saida, V, N, T, grupos, PARTES, nome_tex, textura_vidro)
     for nome in sorted(grupos):
         print(f'  {nome:20s} {len(grupos[nome]):8d} triangulos')
     print(f'{nv} vertices escritos em', os.path.join(args.saida, 'louvre.obj'))

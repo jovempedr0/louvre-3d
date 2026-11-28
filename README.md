@@ -118,9 +118,13 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
   remendo liso com a cor do piso. Ainda sobram alguns retalhos rentes à pirâmide.
 - **A pirâmide da fotogrametria estava torta.** Tinha só 282 triângulos e uma dobra onde dois blocos
   se encontram. O script troca por uma pirâmide geométrica de 4 faces, com a base e a altura medidas
-  no próprio modelo (21 m), e desenha a textura do vidro com a malha de losangos (18 fileiras) e um
-  degradê do céu refletido. Ela parecia "chapada" porque a luz provisória somava ambiente 0,55 com a
-  difusa padrão (1,0) e saturava no branco; baixamos a difusa e o sol veio para o lado.
+  no próprio modelo (21 m), e "assa" nela a cor da fotogrametria: para cada pixel de cada face, olha
+  de cima, acha o triângulo da pirâmide antiga logo acima e copia a cor dele na textura original
+  (`piramide.png`, um quadro por face). A forma fica reta e a cor combina com o resto da cena.
+  Testamos também uma versão com a malha de losangos desenhada (`--piramide losangos`) e a original
+  com a dobra (`--piramide original`); o grupo escolheu a "assada" (`--piramide foto`, o padrão).
+  Ela parecia "chapada" porque a luz provisória somava ambiente 0,55 com a difusa padrão (1,0) e
+  saturava no branco; baixamos a difusa e o sol veio para o lado.
 - **Arquivo grande demais para o GitHub.** O `.obj` ficou com 155 MB. Ele fica fora do Git e cada
   integrante gera o seu com o script; a cidade a mais de 300 m é descartada para aliviar.
 - **Escala.** As câmeras foram feitas primeiro para uma cena provisória de ~60 m; com o modelo real

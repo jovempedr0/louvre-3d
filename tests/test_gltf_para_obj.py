@@ -133,3 +133,14 @@ rem = [V[i] for f in F2[-2:] for i in f]
 assert all(0 <= p[0] <= 4 and 0 <= p[2] <= 4 and abs(p[1] - 0.15) < 1e-9 for p in rem)   # 5 cm abaixo
 assert all(T[i] == (0.4, 0.6) and N[i] == (0, 1, 0) for f in F2[-2:] for i in f)
 print('OK piso')
+
+# uv_por_cima: o uv do triangulo antigo mais alto que cobre (x, z), interpolado no ponto
+V = [(0, 0, 0), (10, 0, 0), (0, 0, 10),        # triangulo de baixo, uv (0,0) (1,0) (0,1)
+     (0, 5, 0), (10, 5, 0), (0, 5, 10)]        # o mesmo, 5 m acima, com uv deslocado
+T = [(0, 0), (1, 0), (0, 1), (0.5, 0.5), (1, 0.5), (0.5, 1)]
+faces = [(0, 1, 2), (3, 4, 5)]
+grade = g.grade_por_cima(V, faces, celula=2)
+u, v = g.uv_por_cima(2, 3, grade, V, T, faces)
+assert abs(u - 0.6) < 1e-9 and abs(v - 0.65) < 1e-9          # o de cima, interpolado
+assert g.uv_por_cima(50, 50, grade, V, T, faces) is None      # fora de tudo
+print('OK uv por cima')
