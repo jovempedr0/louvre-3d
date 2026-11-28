@@ -118,7 +118,10 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
 - **Cacos no chão.** Os espelhos d'água mal capturados viraram estilhaços em volta da pirâmide. O
   script apaga os blocos soltos pequenos da Cour Napoléon (preservando as pirâmides menores e a
   estátua) e, onde o piso tem triângulos pequenos demais (≥ 15 numa célula de 4 m), **achata** esses
-  triângulos na altura mediana da célula: as pontas somem e a textura da foto continua. A primeira
+  triângulos na altura mediana da célula e vira as normais deles para cima (com as normais tortas
+  cada caco recebia uma luz diferente e o trecho continuava parecendo estilhaçado): as pontas somem
+  e a textura da foto continua. Também apaga o que está abaixo de −1,2 m na praça — pedaços do
+  saguão embaixo da pirâmide e do fundo dos espelhos d'água que atravessavam o piso. A primeira
   tentativa trocava esses trechos por um remendo liso de cor única, mas de cima apareciam quadrados
   chapados — ficou pior que os cacos.
 - **A pirâmide da fotogrametria estava torta.** Tinha só 282 triângulos e uma dobra onde dois blocos

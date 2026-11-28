@@ -268,12 +268,27 @@ def remover_cacos(V, F, pedaco, praca, maximo=50, preservar=()):
     return [F[k] for k in manter], [pedaco[k] for k in manter]
 
 
-def achatar_piso(V, F, praca, preservar, celula=4, densidade=15):
+def remover_subsolo(V, F, pedaco, praca, ymin=-1.2):
+    """Dentro da praca, apaga os triangulos com o centro abaixo de `ymin`: pedacos do saguao
+    embaixo da piramide e do fundo dos espelhos d'agua que a fotogrametria pegou mal e que
+    atravessam o piso como estilhacos. O piso fica em ~-0,4 m e os espelhos em ~-0,3 m.
+    Devolve (F, pedaco) sem eles."""
+    x0, x1, z0, z1 = praca
+    manter = []
+    for k, f in enumerate(F):
+        cx, cy, cz = (sum(V[i][j] for i in f) / 3 for j in range(3))
+        if not (x0 <= cx <= x1 and z0 <= cz <= z1 and cy < ymin):
+            manter.append(k)
+    return [F[k] for k in manter], [pedaco[k] for k in manter]
+
+
+def achatar_piso(V, N, F, praca, preservar, celula=4, densidade=15):
     """Os espelhos d'agua mal capturados viram trechos de piso com triangulos pequenos demais
     (~1200 em 18 x 18 m, contra ~70 num piso limpo), cheios de pontas. A praca e dividida em
     celulas de `celula` m; numa celula com `densidade` ou mais triangulos pequenos (< 1,5 m2)
-    rentes ao chao, os vertices deles descem para a altura mediana desses triangulos: as pontas
-    somem e a textura da foto continua igual (trocar por um remendo liso deixava quadrados de cor
+    rentes ao chao, os vertices deles descem para a altura mediana desses triangulos e as normais
+    viram para cima (senao cada caco recebe uma luz e o trecho continua parecendo estilhacado):
+    as pontas somem e a textura da foto continua igual (trocar por um remendo liso deixava quadrados de cor
     chapada aparecendo de cima). Celulas que encostam num retangulo de `preservar` ficam.
     Altera V; devolve quantas celulas achatou."""
     from collections import defaultdict
@@ -302,6 +317,7 @@ def achatar_piso(V, F, praca, preservar, celula=4, densidade=15):
         for k, _ in lista:
             for v in F[k]:
                 V[v] = (V[v][0], y, V[v][2])
+                N[v] = (0, 1, 0)
         n += 1
     return n
 
@@ -584,7 +600,10 @@ def main():
     print(f'{antes - len(F)} triangulos de cacos apagados na Cour Napoleon')
     if args.piramide == 'original':   # a antiga continua: a limpeza nao pode comer a base dela
         preservar += [p['ret'] for p in PARTES if p['nome'] == 'piramide']
-    n = achatar_piso(V, F, PRACA, preservar)
+    antes = len(F)
+    F, P = remover_subsolo(V, F, P, PRACA)
+    print(f'{antes - len(F)} triangulos abaixo do piso apagados na Cour Napoleon')
+    n = achatar_piso(V, N, F, PRACA, preservar)
     print(f'{n} trechos de piso com cacos achatados')
     if args.mapa:
         desenhar_mapa(args.saida, V, T, F + (nova_piramide or []), textura, PARTES, args.area)

@@ -127,7 +127,10 @@ for i in range(5):
 for i in range(40):
     tri(8.1 + (i % 6) * 0.6, 0.1 + (i // 6) * 0.5)      # celula (2,0): densa, mas preservada
 antes = list(V)
-n = g.achatar_piso(V, F, praca=(-20, 20, -20, 20), preservar=[(8, 12, 0, 4)], celula=4, densidade=15)
+N = [(0.6, 0.6, 0.53)] * len(V)                             # normais tortas, de cacos
+n = g.achatar_piso(V, N, F, praca=(-20, 20, -20, 20), preservar=[(8, 12, 0, 4)], celula=4, densidade=15)
+assert all(N[i] == (0, 1, 0) for f in F[:40] for i in f)   # achatado e virado para cima: luz igual
+assert all(N[i] == (0.6, 0.6, 0.53) for f in F[40:] for i in f)
 assert n == 1 and len(V) == len(antes)                     # nada novo, nada apagado
 mediana = sorted((sum(antes[i][1] for i in f) / 3) for f in F[:40])[20]
 assert all(abs(V[i][1] - mediana) < 1e-9 for f in F[:40] for i in f)   # tudo na mesma altura
@@ -145,3 +148,14 @@ u, v = g.uv_por_cima(2, 3, grade, V, T, faces)
 assert abs(u - 0.6) < 1e-9 and abs(v - 0.65) < 1e-9          # o de cima, interpolado
 assert g.uv_por_cima(50, 50, grade, V, T, faces) is None      # fora de tudo
 print('OK uv por cima')
+
+# remover_subsolo: dentro da praca, triangulo com o centro abaixo de -1.2 m (saguao embaixo da
+# piramide, fundo dos espelhos d'agua) sai; piso e espelho (perto de 0) e o que esta fora ficam
+V = [(0, 0, 0), (1, 0, 0), (0, 0, 1),            # piso
+     (2, -0.4, 2), (3, -0.4, 2), (2, -0.4, 3),   # espelho d'agua
+     (4, -6, 4), (5, -6, 4), (4, -3, 5),         # saguao: sai
+     (90, -6, 0), (91, -6, 0), (90, -6, 1)]      # fora da praca: fica
+F = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (9, 10, 11)]
+F2, P2 = g.remover_subsolo(V, F, [0, 1, 2, 3], praca=(-10, 10, -10, 10), ymin=-1.2)
+assert F2 == [(0, 1, 2), (3, 4, 5), (9, 10, 11)] and P2 == [0, 1, 3]
+print('OK subsolo')
