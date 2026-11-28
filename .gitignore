@@ -1,6 +1,7 @@
 .DS_Store
 *.o
 /louvre3d
-/testes
+/testes_bin
 # material do professor fica so local
 docs/*.pdf
+.claude
