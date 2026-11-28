@@ -36,3 +36,32 @@ assert movidos == 2
 assert V[3] == (0, 0, 0) and V[4] == (10, 0, 0) and V[5] == (5, 0, -10)
 assert V[0] == (0, 0, 0) and V[2] == (0, 0, 10)
 print('OK costura')
+
+# fenda em "T": o pedaco 0 tem um vertice no meio da borda (5, 0, 0.3) que o pedaco 1 nao tem.
+# Depois da costura nao pode sobrar fenda: o vertice do meio vai para a aresta do pedaco 1.
+V = [(0, 0, 0), (5, 0, 0.3), (10, 0, 0), (5, 0, 10),   # pedaco 0: dois triangulos, borda dobrada
+     (0, 0, -0.5), (10, 0, -0.5), (5, 0, -10)]        # pedaco 1: borda reta
+F = [(0, 1, 3), (1, 2, 3), (4, 5, 6)]
+g.costurar(V, F, [0, 0, 1], raio=2.5)
+assert V[4] == (0, 0, 0) and V[5] == (10, 0, 0)       # o pedaco 1 encostou
+assert max(abs(a - b) for a, b in zip(V[1], (5, 0, 0))) < 1e-9   # e a dobra foi achatada sobre a aresta dele
+assert V[3] == (5, 0, 10)                             # longe da costura nao mexe
+
+# vertice que cai no meio de uma aresta do vizinho (nao perto de vertice nenhum) tambem encosta
+V = [(0, 0, 0), (10, 0, 0), (5, 0, 10), (5, 0, -0.8), (6, 0, -10), (4, 0, -10)]
+F = [(0, 1, 2), (3, 4, 5)]
+g.costurar(V, F, [0, 1], raio=2.5)
+assert max(abs(a - b) for a, b in zip(V[3], (5, 0, 0))) < 1e-9
+print('OK costura em T')
+
+# fundo: plano embaixo de tudo o que esta no retangulo, virado para cima, com a cor (uv) do piso
+V = [(0, 0, 0), (10, -4, 0), (0, 2, 10), (500, -50, 0)]   # o ultimo esta fora do retangulo
+N = [(0, 1, 0)] * 4
+T = [(0, 0)] * 4
+faces = g.fundo(V, N, T, (-20, 20, -20, 20), (0.25, 0.75))
+assert len(faces) == 2 and len(V) == 8
+assert all(V[i][1] == -4.5 for f in faces for i in f)            # meio metro abaixo do ponto mais baixo
+assert all(N[i] == (0, 1, 0) and T[i] == (0.25, 0.75) for f in faces for i in f)
+a, b, c = (V[i] for i in faces[0])                                 # sentido anti-horario visto de cima
+assert (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]) < 0
+print('OK fundo')

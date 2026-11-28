@@ -103,10 +103,14 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
   na pirâmide e manda cada triângulo para a parte cujo retângulo (no chão) e faixa de altura contêm o
   centro dele. As regiões foram medidas num mapa de alturas gerado pelo próprio script (`--mapa`).
 - **Frestas no chão (o céu aparecia por elas).** Os 49 pedaços do modelo não se encostam: entre
-  pedaços vizinhos sobram frestas de 0,5 a 5 m. O script agora "costura" o modelo: cada vértice de
-  borda de um pedaço vai para o vértice de borda mais próximo (até 2,5 m) de um pedaço de índice
-  menor. Só um lado se mexe — se os dois andassem um para o outro, só trocariam de lugar e a fresta
-  continuaria. Onde os pedaços estavam em alturas diferentes sobra um degrau escuro no lugar da fresta.
+  pedaços vizinhos sobram frestas de 0,5 a 5 m. O script agora "costura" o modelo em duas passadas:
+  cada vértice de borda de um pedaço vai para o ponto mais próximo (até 2,5 m) de uma **aresta** de
+  borda de um pedaço de índice menor; depois o lado que ficou parado é achatado sobre as arestas do
+  outro, o que fecha a fenda em "T" (um lado tem um vértice no meio da borda e o outro não). Só um
+  lado se mexe por passada — se os dois andassem um para o outro, só trocariam de lugar.
+  Sobraram fendas **dentro** de um mesmo pedaço, que não dá para costurar sem colapsar a borda; para
+  elas, o script põe um plano com a cor do piso logo abaixo do ponto mais baixo do palácio: ele não
+  esconde nada e só aparece pelas fendas. Onde os pedaços tinham alturas diferentes fica um degrau.
 - **Arquivo grande demais para o GitHub.** O `.obj` ficou com 155 MB. Ele fica fora do Git e cada
   integrante gera o seu com o script; a cidade a mais de 300 m é descartada para aliviar.
 - **Escala.** As câmeras foram feitas primeiro para uma cena provisória de ~60 m; com o modelo real

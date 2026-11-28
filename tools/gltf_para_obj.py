@@ -40,6 +40,8 @@ PARTES = [
 
 CENTRO = (-135.0, 33.5, -51.0)   # ponto do modelo original que vira a origem: meio da piramide, no chao
 ANGULO = 20.5                    # graus em volta de y para deixar as alas paralelas ao eixo x (1 unidade = 1 m)
+RETANGULO_FUNDO = (-75, 200, -160, 150)    # o palacio (a oeste de x = -75 ja comeca a margem do Sena, 36 m abaixo)
+PISO_AMOSTRA = (-60, -30, 20, 40)          # trecho de piso liso da Cour Napoleon, para a cor do fundo
 RAIO_MAX = 300.0           # triangulos alem disso (no plano xz) sao descartados: a cidade em volta pesa e nao aparece
 
 TIPOS = {5126: ('f', 4), 5125: ('I', 4), 5123: ('H', 2), 5121: ('B', 1)}
@@ -109,51 +111,102 @@ def carregar(pasta):
     return V, N, T, F, P, textura
 
 
+def _mais_perto_no_segmento(p, a, b):
+    """Ponto do segmento ab mais perto de p."""
+    ab = [b[k] - a[k] for k in range(3)]
+    n = sum(x * x for x in ab)
+    t = 0.0 if n == 0 else max(0.0, min(1.0, sum((p[k] - a[k]) * ab[k] for k in range(3)) / n))
+    return tuple(a[k] + t * ab[k] for k in range(3))
+
+
 def costurar(V, F, pedaco, raio=2.5):
     """Fecha as frestas entre pedacos: o modelo vem em pedacos cortados pelo Simplygon e as
     bordas de pedacos vizinhos nao se encontram (0,5 a 5 m de fresta; o ceu aparece por elas).
-    Cada vertice de borda de um pedaco vai para o vertice de borda mais proximo (ate `raio`)
-    de um pedaco de indice MENOR. So um lado se mexe: se os dois lados andassem um para o outro,
-    eles so trocariam de lugar e a fresta continuaria. Altera V; devolve quantos vertices moveu."""
+    1a passada: cada vertice de borda vai para o ponto mais proximo (ate `raio`) de uma ARESTA de
+       borda de um pedaco de indice menor. So um lado se mexe: se os dois andassem um para o
+       outro, so trocariam de lugar e a fresta continuaria.
+    2a passada: os vertices de borda do lado que ficou parado vao para as arestas (ja movidas)
+       do outro lado. Isso fecha a fenda em "T" que sobra quando um lado tem um vertice no meio
+       da borda e o outro nao.
+    Altera V; devolve quantos vertices moveu."""
     from collections import Counter, defaultdict
     chave = lambda p: (round(p[0], 3), round(p[1], 3), round(p[2], 3))
-    arestas = Counter()
+    uso = Counter()
     for k, f in enumerate(F):
         for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
-            arestas[(pedaco[k], frozenset((chave(V[a]), chave(V[b]))))] += 1
-    borda = defaultdict(set)   # pedaco -> pontos que ficam em arestas usadas por um triangulo so
-    for (c, e), n in arestas.items():
-        if n == 1:
-            borda[c] |= e
-    celula = lambda p: (int(math.floor(p[0] / raio)), int(math.floor(p[2] / raio)))
-    grade = defaultdict(list)
-    for c, pts in borda.items():
-        for p in pts:
-            grade[celula(p)].append((p, c))
-    destino = {}
-    for c, pts in borda.items():
-        for p in pts:
-            melhor, dmin = None, raio
-            cx, cz = celula(p)
-            for dx in (-1, 0, 1):
-                for dz in (-1, 0, 1):
-                    for q, c2 in grade[(cx + dx, cz + dz)]:
-                        d = math.dist(p, q)
-                        if c2 < c and 0 < d < dmin:
-                            melhor, dmin = q, d
-            if melhor:
-                destino[(c, p)] = melhor
+            uso[(pedaco[k], frozenset((chave(V[a]), chave(V[b]))))] += 1
+    arestas = defaultdict(list)   # pedaco -> arestas usadas por um triangulo so (a borda)
+    pos = defaultdict(dict)       # pedaco -> chave original -> posicao atual
+    for (c, e), n in uso.items():
+        if n == 1 and len(e) == 2:
+            a, b = tuple(e)
+            arestas[c].append((a, b))
+            pos[c][a] = a
+            pos[c][b] = b
+    cel = lambda x: int(math.floor(x / raio))
+
+    def passada(aceita):
+        grade = defaultdict(list)
+        for c, lista in arestas.items():
+            for a, b in lista:
+                pa, pb = pos[c][a], pos[c][b]
+                for i in range(cel(min(pa[0], pb[0])), cel(max(pa[0], pb[0])) + 1):
+                    for j in range(cel(min(pa[2], pb[2])), cel(max(pa[2], pb[2])) + 1):
+                        grade[(i, j)].append((c, a, b))
+        novos = {}
+        for c, pontos in pos.items():
+            for k, p in pontos.items():
+                melhor, dmin = None, raio
+                for i in (cel(p[0]) - 1, cel(p[0]), cel(p[0]) + 1):
+                    for j in (cel(p[2]) - 1, cel(p[2]), cel(p[2]) + 1):
+                        for c2, a, b in grade.get((i, j), ()):
+                            if not aceita(c, c2):
+                                continue
+                            q = _mais_perto_no_segmento(p, pos[c2][a], pos[c2][b])
+                            d = math.dist(p, q)
+                            if d < dmin:
+                                melhor, dmin = q, d
+                if melhor and dmin > 1e-9:
+                    novos[(c, k)] = melhor
+        for (c, k), q in novos.items():
+            pos[c][k] = q
+
+    passada(lambda c, c2: c2 < c)
+    passada(lambda c, c2: c2 > c)
+
     pedaco_do_vertice = {}
     for k, f in enumerate(F):
         for i in f:
             pedaco_do_vertice[i] = pedaco[k]
     movidos = 0
     for i, c in pedaco_do_vertice.items():
-        q = destino.get((c, chave(V[i])))
-        if q:
+        q = pos[c].get(chave(V[i]))
+        if q is not None and q != chave(V[i]):
             V[i] = q
             movidos += 1
     return movidos
+
+
+def fundo(V, N, T, ret, uv):
+    """Plano horizontal meio metro abaixo do ponto mais baixo dentro do retangulo (x0, x1, z0, z1),
+    com a cor do piso (todos os vertices no mesmo uv). Nao esconde nada do modelo, so aparece pelas
+    fendas que a costura nao fecha (fendas dentro de um mesmo pedaco). Acrescenta 4 vertices em
+    V/N/T e devolve os 2 triangulos (virados para cima)."""
+    x0, x1, z0, z1 = ret
+    y = min(v[1] for v in V if x0 <= v[0] <= x1 and z0 <= v[2] <= z1) - 0.5
+    base = len(V)
+    V.extend([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)])
+    N.extend([(0, 1, 0)] * 4)
+    T.extend([uv] * 4)
+    return [(base, base + 3, base + 2), (base, base + 2, base + 1)]
+
+
+def uv_do_piso(V, T, F, ret):
+    """Mediana do uv dos triangulos rentes ao chao (|y| < 0.5) num trecho de piso da praca."""
+    x0, x1, z0, z1 = ret
+    us = sorted((sum(T[i][0] for i in f) / 3, sum(T[i][1] for i in f) / 3) for f in F
+                if all(x0 <= V[i][0] <= x1 and z0 <= V[i][2] <= z1 and abs(V[i][1]) < 0.5 for i in f))
+    return us[len(us) // 2] if us else (0.5, 0.5)
 
 
 def parte_do(c, partes):
@@ -265,6 +318,7 @@ def main():
         print('mapa em', args.saida)
         return
     grupos = separar(V, F, PARTES, RAIO_MAX)
+    grupos.setdefault('entorno', []).extend(fundo(V, N, T, RETANGULO_FUNDO, uv_do_piso(V, T, F, PISO_AMOSTRA)))
     from PIL import Image
     nome_tex = 'louvre.jpg'
     os.makedirs(args.saida, exist_ok=True)
