@@ -18,5 +18,9 @@ std::map<std::string, InfoParte> carregarTextos(const char *caminho);
 std::string utf8ParaLatin1(const std::string &s);
 // quebra nos espacos para caber em maxColunas; palavra maior que a linha fica sozinha nela
 std::vector<std::string> quebrarLinhas(const std::string &s, int maxColunas);
+// confere os nomes do modelo com os do arquivo: partes sem texto (menos o "entorno") e
+// textos cujo nome nao existe no modelo (erro de digitacao); as duas listas em ordem alfabetica
+void conferirTextos(const std::vector<std::string> &nomesPartes, const std::map<std::string, InfoParte> &textos,
+                    std::vector<std::string> &semTexto, std::vector<std::string> &semParte);
 
 #endif

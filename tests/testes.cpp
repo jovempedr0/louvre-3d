@@ -123,7 +123,7 @@ static void testaTextos()
    assert((quebrarLinhas("supercalifragilistico x", 5) == std::vector<std::string>{"supercalifragilistico", "x"}));
    // comentario, linha vazia e linha sem "|" sao ignorados; acentos convertidos ao carregar
    auto m = carregarTextos("tests/dados/textos_mini.txt");
-   assert(m.size() == 2 && m["piramide"].titulo == "Pir\xE2mide" && m["piramide"].texto == "Texto da pir\xE2mide.");
+   assert(m.size() == 3 && m["piramide"].titulo == "Pir\xE2mide" && m["piramide"].texto == "Texto da pir\xE2mide.");
    assert(m["cour_napoleon"].titulo == "Cour Napol\xE9on");
    // o arquivo de verdade tem as 9 partes clicaveis do modelo
    auto t = carregarTextos("assets/textos.txt");
@@ -134,6 +134,17 @@ static void testaTextos()
       assert(t[nome].texto.find('?') == std::string::npos);   // nenhum caractere fora do Latin-1
    }
    assert(carregarTextos("assets/nao_existe.txt").empty());
+   // arquivo salvo em Windows-1252 (nao UTF-8): o byte solto vira "?" sem engolir as letras seguintes
+   assert(utf8ParaLatin1("Pir\xE2mide") == "Pir?mide");
+   assert(utf8ParaLatin1("\x80" "a") == "?a");
+   assert(utf8ParaLatin1("\xC3") == "?");                    // UTF-8 cortado no fim
+   // espacos nas pontas do nome sao ignorados (erro comum ao editar o arquivo)
+   assert(m.count("ala_x") && m["ala_x"].titulo == "Ala X");
+   // conferir nomes: parte do modelo sem texto (menos o entorno) e texto sem parte no modelo
+   std::vector<std::string> semTexto, semParte;
+   conferirTextos({"piramide", "entorno", "ala_denon"}, m, semTexto, semParte);
+   assert((semTexto == std::vector<std::string>{"ala_denon"}));
+   assert((semParte == std::vector<std::string>{"ala_x", "cour_napoleon"}));
 }
 
 // Frente 3: picking por cor (cada parte desenhada com uma cor unica; o pixel lido diz qual e)

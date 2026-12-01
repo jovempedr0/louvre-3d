@@ -3,3 +3,4 @@
 piramide|Pirâmide|Texto da pirâmide.
 linha sem separador
 cour_napoleon|Cour Napoléon|Pátio.
+  ala_x  |Ala X|Texto.

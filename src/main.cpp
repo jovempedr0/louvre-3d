@@ -234,6 +234,14 @@ int main(int argc, char **argv)
    // o conversor ja poe a origem no meio da piramide, entao as cameras olham para (0,0,0)
    cameraInit(Vec3{0, 0, 0});
    textos = carregarTextos("assets/textos.txt");
+   if (!partes.empty()) {
+      // avisa logo na abertura se um nome do modelo e do arquivo de textos nao baterem
+      std::vector<std::string> nomes, semTexto, semParte;
+      for (const Parte &p : partes) nomes.push_back(p.nome);
+      conferirTextos(nomes, textos, semTexto, semParte);
+      for (const std::string &n : semTexto) printf("textos: parte \"%s\" sem texto (nao clicavel)\n", n.c_str());
+      for (const std::string &n : semParte) printf("textos: \"%s\" nao existe no modelo (nome errado?)\n", n.c_str());
+   }
    centro = centroModelo(partes);
 
    glutDisplayFunc(display);
