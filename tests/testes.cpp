@@ -12,6 +12,7 @@
 #include "modelo.h"
 #include "luz.h"
 #include "textura.h"
+#include "textos.h"
 #include <string>
 
 static void testaVec3()
@@ -106,6 +107,32 @@ static void testaTextura()
    assert(!texturaTecla('x'));
 }
 
+// Frente 3: textos historicos (UTF-8 no arquivo, Latin-1 para o glutBitmapCharacter)
+static void testaTextos()
+{
+   assert(utf8ParaLatin1("Pir\xC3\xA2mide") == "Pir\xE2mide");
+   assert(utf8ParaLatin1("Napol\xC3\xA9on") == "Napol\xE9on");
+   assert(utf8ParaLatin1("\xE2\x82\xAC") == "?");          // euro nao existe em Latin-1
+   assert(utf8ParaLatin1("abc") == "abc");
+   auto l = quebrarLinhas("um dois tres quatro", 9);
+   assert((l == std::vector<std::string>{"um dois", "tres", "quatro"}));
+   assert(quebrarLinhas("", 9).empty());
+   assert((quebrarLinhas("supercalifragilistico x", 5) == std::vector<std::string>{"supercalifragilistico", "x"}));
+   // comentario, linha vazia e linha sem "|" sao ignorados; acentos convertidos ao carregar
+   auto m = carregarTextos("tests/dados/textos_mini.txt");
+   assert(m.size() == 2 && m["piramide"].titulo == "Pir\xE2mide" && m["piramide"].texto == "Texto da pir\xE2mide.");
+   assert(m["cour_napoleon"].titulo == "Cour Napol\xE9on");
+   // o arquivo de verdade tem as 9 partes clicaveis do modelo
+   auto t = carregarTextos("assets/textos.txt");
+   const char *partes[] = {"piramide", "piramide_menor_1", "piramide_menor_2", "piramide_menor_3",
+                           "pavillon_horloge", "ala_sully", "ala_richelieu", "ala_denon", "cour_napoleon"};
+   for (const char *nome : partes) {
+      assert(t.count(nome) && !t[nome].titulo.empty() && !t[nome].texto.empty());
+      assert(t[nome].texto.find('?') == std::string::npos);   // nenhum caractere fora do Latin-1
+   }
+   assert(carregarTextos("assets/nao_existe.txt").empty());
+}
+
 int main()
 {
    testaVec3();
@@ -114,6 +141,7 @@ int main()
    testaModelo();
    testaLuz();
    testaTextura();
+   testaTextos();
    puts("OK");
    return 0;
 }

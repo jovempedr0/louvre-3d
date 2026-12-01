@@ -11,6 +11,8 @@
 #include "modelo.h"
 #include "luz.h"
 #include "textura.h"
+#include "textos.h"
+#include "hud.h"
 #include <vector>
 
 static int largura = 1280, altura = 720;
@@ -20,6 +22,8 @@ static int mouseX = 0, mouseY = 0;       // ultima posicao do mouse durante o ar
 static bool arrastando = false;
 static std::vector<Parte> partes;        // o Louvre, uma parte por objeto do .obj
 static const char *CAMINHO_MODELO = "assets/louvre/louvre.obj";
+static std::map<std::string, InfoParte> textos;   // historia de cada parte clicavel (Frente 3)
+static bool ajudaVisivel = false;
 
 // reserva para quem ainda nao gerou o modelo (ver README): piramide + tres alas
 static void desenharProvisorio()
@@ -61,6 +65,7 @@ static void display()
       for (const Parte &p : partes) desenharParte(p);
    }
    cameraDesenharExtras();
+   hudAjuda(ajudaVisivel, largura, altura);   // por ultimo: o HUD fica por cima de tudo
 
    glutSwapBuffers();
    quadros++;
@@ -79,6 +84,7 @@ static void teclado(unsigned char k, int, int)
    if (cameraTecla(k)) return;
    if (luzTecla(k)) return;
    if (texturaTecla(k)) return;
+   if (k == 'h') ajudaVisivel = !ajudaVisivel;
 }
 
 static void mouse(int botao, int estado, int x, int y)
@@ -125,6 +131,7 @@ int main(int argc, char **argv)
              "Para gerar: python3 tools/gltf_para_obj.py ~/Downloads/the_louvre assets/louvre\n");
    // o conversor ja poe a origem no meio da piramide, entao as cameras olham para (0,0,0)
    cameraInit(Vec3{0, 0, 0});
+   textos = carregarTextos("assets/textos.txt");
 
    glutDisplayFunc(display);
    glutReshapeFunc(reshape);
