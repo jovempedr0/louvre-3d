@@ -175,3 +175,14 @@ assert abs(y - (-0.4 - 0.2 + 0.3) / 3) < 1e-9    # mediana dos centros (com 2, o
 assert all(abs(V[i][1] - y) < 1e-9 and N[i] == (0, 1, 0) for f in F[:2] for i in f)
 assert V[6:] == antes[6:] and all(N[i] == (0.5, 0.7, 0.5) for i in range(6, 15))
 print('OK nivelar')
+
+# realce da textura: a fotogrametria sai acinzentada; mais contraste e cor, mesmo tamanho
+from PIL import Image, ImageStat
+img = Image.new('RGB', (64, 64))
+img.putdata([(100 + (x % 64) // 2, 110, 90 + (x // 64) // 2) for x in range(64 * 64)])
+real = g.realcar(img)
+assert real.size == img.size and real.mode == 'RGB'
+assert ImageStat.Stat(real.convert('L')).stddev[0] > ImageStat.Stat(img.convert('L')).stddev[0]   # contraste
+sat = lambda im: ImageStat.Stat(im.convert('HSV')).mean[1]
+assert sat(real) > sat(img)                                                                         # cor
+print('OK realce')
