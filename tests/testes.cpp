@@ -13,6 +13,7 @@
 #include "luz.h"
 #include "textura.h"
 #include "textos.h"
+#include "picking.h"
 #include <string>
 
 static void testaVec3()
@@ -133,6 +134,23 @@ static void testaTextos()
    assert(carregarTextos("assets/nao_existe.txt").empty());
 }
 
+// Frente 3: picking por cor (cada parte desenhada com uma cor unica; o pixel lido diz qual e)
+static void testaPicking()
+{
+   unsigned char c[3];
+   for (int id = 0; id <= 510; id++) { corDoId(id, c); assert(idDaCor(c) == id); }
+   corDoId(5, c); c[0] += 10; c[1] -= 10; assert(idDaCor(c) == 5);   // tolera erro de arredondamento
+   unsigned char preto[3] = {0, 0, 0};
+   assert(idDaCor(preto) == -1);                                       // fundo: nada selecionado
+   int fx, fy;
+   paraFramebuffer(100, 50, 2.0f, 1440, fx, fy);   // Retina: 2 pixels por ponto, y de baixo para cima
+   assert(fx == 200 && fy == 1440 - 1 - 100);
+   paraFramebuffer(0, 0, 1.0f, 720, fx, fy);
+   assert(fx == 0 && fy == 719);
+   // clique x arrasto: ate 3 px entre apertar e soltar e clique
+   assert(ehClique(10, 10, 13, 10) && ehClique(10, 10, 12, 12) && !ehClique(10, 10, 14, 10));
+}
+
 int main()
 {
    testaVec3();
@@ -142,6 +160,7 @@ int main()
    testaLuz();
    testaTextura();
    testaTextos();
+   testaPicking();
    puts("OK");
    return 0;
 }

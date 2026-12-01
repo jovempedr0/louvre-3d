@@ -13,6 +13,7 @@
 #include "textura.h"
 #include "textos.h"
 #include "hud.h"
+#include "picking.h"
 #include <vector>
 
 static int largura = 1280, altura = 720;
@@ -24,6 +25,8 @@ static std::vector<Parte> partes;        // o Louvre, uma parte por objeto do .o
 static const char *CAMINHO_MODELO = "assets/louvre/louvre.obj";
 static std::map<std::string, InfoParte> textos;   // historia de cada parte clicavel (Frente 3)
 static bool ajudaVisivel = false;
+static int selecionada = -1;             // indice em partes da parte clicada; -1 = nenhuma
+static int apertouX = 0, apertouY = 0;   // onde o botao desceu: separa clique de arrasto
 
 // reserva para quem ainda nao gerou o modelo (ver README): piramide + tres alas
 static void desenharProvisorio()
@@ -45,6 +48,57 @@ static void desenharProvisorio()
    }
 }
 
+// so as partes com texto no assets/textos.txt sao clicaveis (o "entorno" nao tem)
+static bool clicavel(const Parte &p) { return textos.count(p.nome) > 0; }
+
+// o Louvre de verdade: a parte selecionada ganha um brilho amarelado (emissao do material)
+static void desenharPartes()
+{
+   for (size_t i = 0; i < partes.size(); i++) {
+      bool destaque = (int)i == selecionada;
+      if (destaque) {
+         const GLfloat amarelo[] = {0.3f, 0.25f, 0.0f, 1};
+         glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, amarelo);
+      }
+      desenharParte(partes[i]);
+      if (destaque) {
+         const GLfloat nada[] = {0, 0, 0, 1};
+         glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, nada);
+      }
+   }
+}
+
+// picking por cor: desenha cada parte numa cor unica no back buffer e le o pixel do mouse.
+// Nao chama glutSwapBuffers: essa imagem nunca aparece, o proximo display() desenha por cima
+static void selecionar(int x, int y)
+{
+   if (partes.empty()) return;
+   glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT);
+   glClearColor(0, 0, 0, 1);   // preto = fundo (idDaCor devolve -1)
+   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+   // a cor precisa chegar ao pixel exatamente como foi pedida: luz e textura mudariam a cor,
+   // o dither mistura pixels vizinhos e o blend mistura com o fundo
+   glDisable(GL_LIGHTING);
+   glDisable(GL_TEXTURE_2D);
+   glDisable(GL_DITHER);
+   glDisable(GL_BLEND);
+   glEnable(GL_DEPTH_TEST);   // mesmo com a tecla z: so a parte da frente pode ser escolhida
+   glMatrixMode(GL_MODELVIEW);
+   glLoadIdentity();
+   cameraAplicar();
+   for (size_t i = 0; i < partes.size(); i++) {
+      unsigned char cor[3] = {0, 0, 0};   // o entorno vai em preto: tapa o que fica atras dele
+      if (clicavel(partes[i])) corDoId((int)i, cor);
+      glColor3ubv(cor);
+      glCallList(partes[i].lista);   // direto a lista: desenharParte liga textura e brilho
+   }
+   int id = pickNoPixel(x, y);
+   glPopAttrib();
+   selecionada = (id >= 0 && id < (int)partes.size()) ? id : -1;
+   printf("selecionada: %s\n", selecionada >= 0 ? partes[selecionada].nome.c_str() : "nenhuma");
+   glutPostRedisplay();
+}
+
 static void display()
 {
    Vec3 ceu = corCeu(luzHora());   // o fundo e o ceu: muda com a hora
@@ -62,9 +116,10 @@ static void display()
       desenharProvisorio();
    } else {
       desenharChaoGrande();
-      for (const Parte &p : partes) desenharParte(p);
+      desenharPartes();
    }
    cameraDesenharExtras();
+   if (selecionada >= 0) hudPainel(textos[partes[selecionada].nome], largura, altura);
    hudAjuda(ajudaVisivel, largura, altura);   // por ultimo: o HUD fica por cima de tudo
 
    glutSwapBuffers();
@@ -92,6 +147,8 @@ static void mouse(int botao, int estado, int x, int y)
    if (botao != GLUT_LEFT_BUTTON) return;
    arrastando = estado == GLUT_DOWN;
    mouseX = x; mouseY = y;
+   if (estado == GLUT_DOWN) { apertouX = x; apertouY = y; }
+   else if (ehClique(apertouX, apertouY, x, y)) selecionar(x, y);   // andou pouco: foi clique
 }
 
 static void movimento(int x, int y)
