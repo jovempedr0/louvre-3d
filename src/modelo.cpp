@@ -43,7 +43,8 @@ static bool ler(const char *caminhoObj, ObjLido &obj, std::vector<Parte> &partes
       }
       int mat = s.mesh.material_ids.empty() ? -1 : s.mesh.material_ids[0];
       bool vidro = mat >= 0 && obj.materiais[mat].dissolve < 1.0f;
-      partes.push_back(Parte{s.name, 0, (mn + mx) * 0.5f, vidro, 0, (int)s.mesh.indices.size() / 3});
+      float alfa = mat >= 0 ? obj.materiais[mat].dissolve : 1.0f;
+      partes.push_back(Parte{s.name, 0, (mn + mx) * 0.5f, vidro, 0, (int)s.mesh.indices.size() / 3, alfa});
    }
    return true;
 }
@@ -92,11 +93,14 @@ bool carregarModelo(const char *caminhoObj, std::vector<Parte> &partes)
 
 void desenharParte(const Parte &p)
 {
-   if (p.textura) {
+   bool comTextura = p.textura && texturasLigadas();   // tecla t (Frente 2)
+   if (comTextura) {
       glEnable(GL_TEXTURE_2D);
       glBindTexture(GL_TEXTURE_2D, p.textura);
    }
-   glColor3f(1, 1, 1);   // a cor vem da textura; GL_MODULATE mantem a luz
+   // a cor vem da textura; GL_MODULATE mantem a luz. O alfa so faz efeito com o blending
+   // ligado (o main liga para as partes de vidro, desenhadas por ultimo)
+   glColor4f(1, 1, 1, p.alfa);
    if (p.vidro) {
       // vidro brilha: reflexo especular diferente em cada face (com textura, o brilho so aparece
       // somado depois dela por causa do GL_SEPARATE_SPECULAR_COLOR)
@@ -111,7 +115,7 @@ void desenharParte(const Parte &p)
       glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, nada);
       glLightModeli(GL_LIGHT_MODEL_COLOR_CONTROL, GL_SINGLE_COLOR);
    }
-   if (p.textura) glDisable(GL_TEXTURE_2D);
+   if (comTextura) glDisable(GL_TEXTURE_2D);
 }
 
 Vec3 centroModelo(const std::vector<Parte> &partes)

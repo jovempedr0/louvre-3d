@@ -2,8 +2,6 @@
 
 Projeto final de Computação Gráfica (UFPB 2026.2, prof. Davi Santos).
 
-> 🚧 README em construção: as seções marcadas com **(a fazer)** são preenchidas conforme cada frente termina.
-
 ![Câmera orbital sobre a Cour Napoléon](docs/imagens/orbital.png)
 
 ## O que o programa faz
@@ -12,12 +10,16 @@ Mostra o **Museu do Louvre** em 3D, em OpenGL 2.1 (pipeline fixo) com C++ e GLUT
 
 - **passear**: quatro câmeras (orbital, vista de cima ortográfica, livre em primeira pessoa e uma
   visita guiada que percorre a Cour Napoléon por curvas de Bézier); ciclo de dia e noite com
-  holofotes **(a fazer)**;
+  holofotes;
 - **explorar**: clicar numa parte do museu (pirâmide, alas, pavilhão…) e ler a história dela num
-  painel na tela **(a fazer)**; separar as partes numa vista explodida **(a fazer)**.
+  painel na tela; separar as partes numa vista explodida.
 
 O modelo é uma fotogrametria do Louvre real (583 mil triângulos, com textura), convertido por um
 script nosso que separa as partes clicáveis.
+
+![À noite: céu escuro e os holofotes acesos na pirâmide e na Ala Richelieu](docs/imagens/noite.png)
+
+![Clique na Ala Denon: ela brilha em amarelo e o painel mostra a história dela](docs/imagens/painel.png)
 
 ## Como compilar e executar
 
@@ -37,10 +39,11 @@ Sketchfab Standard), não está no repositório: o `.obj` tem 155 MB e o GitHub 
 2. De dentro desta pasta:
 
 ```bash
-python3 tools/gltf_para_obj.py ~/Downloads/the_louvre assets/louvre
+python3 tools/gltf_para_obj.py ~/Downloads/the_louvre assets/louvre --textura 4096
 ```
 
-Leva ~80 s. `--piramide losangos` ou `--piramide original` trocam a versão da pirâmide (ver
+Leva ~2 min. `--textura 4096` usa a foto inteira (o padrão, 2048, reduz a 1/4 dos pixels); o script
+também dá um realce leve de contraste, cor e nitidez na textura (`--sem-realce` desliga). `--piramide losangos` ou `--piramide original` trocam a versão da pirâmide (ver
 "Principais problemas encontrados").
 
 Sem esse passo o programa abre mesmo assim, com uma cena provisória (blocos), e avisa no terminal.
@@ -64,11 +67,14 @@ Outros alvos: `make` (só compila), `make testes` (testes das partes que não pr
 | `2` | vista de cima (ortográfica): mostra o caminho da visita guiada; `+`/`-` zoom |
 | `3` | câmera livre: `w a s d` anda, `q`/`e` sobe/desce, arrastar olha em volta |
 | `4` | visita guiada: espaço pausa, `+`/`-` muda a velocidade |
-| `n`, `[`, `]` | ciclo dia/noite automático, voltar/avançar a hora **(a fazer)** |
-| `f`, `l`, `t` | FLAT/SMOOTH, holofotes, texturas **(a fazer)** |
-| `x`, `z` | vista explodida, liga/desliga z-buffer **(a fazer)** |
-| clique | seleciona uma parte e mostra a história dela **(a fazer)** |
-| `h` | ajuda na tela **(a fazer)** |
+| `n`, `[`, `]` | ciclo dia/noite automático (24 h em 60 s), voltar/avançar a hora |
+| `f` | FLAT/SMOOTH (aparece no sol e na lua) |
+| `l` | holofotes: automáticos (acendem à noite) → sempre ligados → sempre desligados |
+| `t` | liga/desliga as texturas do modelo e do chão |
+| `x` | vista explodida: as partes se afastam do centro (e voltam) em 0,8 s |
+| `z` | liga/desliga o z-buffer (mostra a oclusão errada) |
+| clique | seleciona uma parte e mostra a história dela; clique no vazio fecha o painel |
+| `h` | ajuda na tela |
 | `Esc` | sai |
 
 ## Elementos de cada atividade prática
@@ -77,9 +83,9 @@ Outros alvos: `make` (só compila), `make testes` (testes das partes que não pr
 |---|---|---|---|
 | 01 Introdução ao OpenGL | janela GLUT com double buffer e z-buffer, laço de `display`/`idle`, primitivas (chão e cena provisória) | `main.cpp`, `cena.cpp` | ✅ |
 | 02 Visualização 3D | `gluLookAt` em quatro câmeras; `gluPerspective` × `glOrtho` (vista de cima); vetor *up* (0,0,−1) olhando para baixo | `camera.cpp` | ✅ |
-| 03 Transformações e visibilidade | vista explodida com `glPushMatrix`/`glTranslatef`; liga/desliga z-buffer; vidro da pirâmide com *blending* | `main.cpp`, `explodida.h` | a fazer |
-| 04 Iluminação e sombreamento | sol direcional girando (dia/noite), holofotes *spot*, FLAT × SMOOTH | `luz.cpp` | a fazer (hoje há uma luz provisória) |
-| 05 Texturas | textura da fotogrametria com `stb_image` e mipmaps; chão xadrez procedural | `textura.cpp`, `modelo.cpp` | parcial: a textura do modelo já aparece |
+| 03 Transformações e visibilidade | vista explodida com `glPushMatrix`/`glTranslatef`/`glPopMatrix` por parte; liga/desliga `GL_DEPTH_TEST`; vidro da pirâmide com *blending*, desenhado por último e sem gravar no z-buffer (`glDepthMask`) | `main.cpp`, `explodida.h`, `modelo.cpp` | ✅ |
+| 04 Iluminação e sombreamento | sol direcional (`w = 0`) que gira com a hora e muda de cor perto do horizonte; cor do céu acompanhando; dois holofotes *spot* (`w = 1`, corte de 35°) apontados para a pirâmide à noite; ambiente azulado à noite; FLAT × SMOOTH no sol/lua; neblina (`glFog`, `GL_LINEAR`) da cor do horizonte; céu em degradê (interpolação SMOOTH entre duas cores) | `luz.cpp`, `main.cpp` | ✅ |
+| 05 Texturas | textura da fotogrametria com `stb_image` e mipmaps (`GL_MODULATE`, a luz continua valendo); chão xadrez procedural (como o `checker.c`) com `GL_REPEAT` repetido 200 vezes; tecla `t` | `textura.cpp`, `cena.cpp`, `modelo.cpp` | ✅ |
 | 06 Curvas paramétricas | visita guiada por 2 Bézier cúbicas com continuidade C1, avaliada por Bernstein; caminho desenhado com `glMap1f` | `bezier.cpp`, `camera.cpp` | ✅ |
 
 Também usamos *display lists* (exemplo `list.c` do redbook) para desenhar os 583 mil triângulos a ~105 fps.
@@ -91,8 +97,14 @@ src/main.cpp        janela, teclado/mouse e ordem de desenho
 src/camera.*        as quatro câmeras e a visita guiada            (Frente 1)
 src/bezier.*        avaliação e desenho do caminho de Bézier       (Frente 1)
 src/modelo.*        leitura do .obj por partes, display lists      (Frente 3)
-src/textura.*       imagem → textura OpenGL                        (Frente 2)
-src/cena.*          chão da cena provisória
+src/picking.*       picking por cor: id ↔ cor, Retina, leitura do pixel (Frente 3)
+src/textos.*        arquivo de textos, UTF-8 → Latin-1, quebra de linha (Frente 3)
+src/hud.*           painel da parte clicada e ajuda, em 2D por cima da cena (Frente 3)
+src/explodida.h     deslocamento e animação da vista explodida     (Frente 3)
+assets/textos.txt   história de cada parte clicável (com as fontes)
+src/luz.*           sol, céu, holofotes, FLAT/SMOOTH, dia/noite    (Frente 2)
+src/textura.*       imagem → textura OpenGL, xadrez, tecla t       (Frente 2)
+src/cena.*          chão: o da cena provisória e o grande, em volta do modelo real (Frente 2)
 tools/gltf_para_obj.py   converte o glTF do Sketchfab no .obj com as partes
 tests/              testes (C++ com assert, e Python para o conversor)
 third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
@@ -144,27 +156,72 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
 - **Visita "dando salto".** Se a janela travar (arrastar, minimizar), o intervalo entre quadros fica
   enorme e a câmera pulava para a frente. Agora o passo de tempo é limitado a 0,1 s.
 - **Testar sem clicar.** Para conferir as câmeras renderizamos imagens fora da tela com `glReadPixels`.
-- *(as outras frentes acrescentam aqui)*
+- **FLAT e SMOOTH ficavam iguais no Louvre.** As normais da fotogrametria são por face (os três
+  vértices de cada triângulo têm a mesma normal), então interpolar ou não dá o mesmo resultado. Para
+  a diferença aparecer, o sol (de dia) e a lua (à noite) são esferas de poucas faces no céu: no FLAT
+  cada face fica de uma cor só.
+- **Esfera do sol sumindo à noite (Mac).** Com os holofotes ligados, desligar um *spot* com
+  `glDisable(GL_LIGHT1)` no mesmo quadro fazia a esfera desenhada em seguida virar um ponto, e
+  iluminada pelo pipeline ela saía quase preta. Descobrimos lendo o z-buffer com `glReadPixels`
+  (só um pixel tinha profundidade). Solução: a cor do sol e da lua é calculada por vértice no
+  nosso código (difusa de Lambert, `N·L`) com a iluminação do OpenGL desligada; o `glShadeModel`
+  continua valendo, porque o SMOOTH interpola as cores dos vértices.
+- **Luz que satura e textura "paia".** A textura da fotogrametria já tem sol e sombra "pintados":
+  com ambiente 0,5 + difusa 0,6 a soma passava de 1, a cor saturava e o modelo ficava acinzentado e
+  lavado. Agora, de dia, o ambiente é 0,7 e a difusa do sol 0,3 (somando no máximo 1, testado):
+  a foto aparece quase como foi capturada e ainda sobra difusa para as faces da pirâmide terem tons
+  diferentes. Junto com isso: textura em 4096 px em vez de 2048 e um realce leve de contraste e cor.
+- **Cidade "derretida" e horizonte vazio.** A fotogrametria em volta do museu é de baixa qualidade e,
+  além do chão grande, o céu de uma cor só deixava a cena com cara de inacabada. Uma neblina linear
+  (`glFog`) da cor do horizonte, de 350 a 900 m da câmera, apaga a cidade ao longe e a borda do chão
+  sem encostar no museu; o céu virou um degradê do horizonte (claro) para o alto (mais fundo).
+- **Acentos no painel.** O `glutBitmapCharacter` desenha Latin-1, não UTF-8: "Pirâmide" saía
+  com dois caracteres estranhos no lugar do "â". O arquivo de textos continua em UTF-8 e é
+  convertido para Latin-1 ao ser lido (`utf8ParaLatin1`); caractere sem equivalente vira `?`.
+- **Clique ou arrasto?** O mesmo botão gira a câmera orbital e seleciona. Guardamos onde o botão
+  desceu: se ao soltar o mouse andou até 3 px, é clique; senão, foi arrasto.
+- **Picking com a vista explodida.** O desenho de cores do picking precisa usar exatamente o mesmo
+  `glTranslatef` do desenho na tela, senão o clique numa parte afastada achava o lugar antigo dela.
+  As duas funções usam o mesmo `deslocamento()`.
+- **Cor exata no picking.** Luz, textura, *dither*, *blend* e neblina mudam a cor que chega ao
+  pixel (com a neblina ligada, a câmera longe fazia o clique não achar nada); no
+  desenho do picking tudo isso é desligado, e cada canal usa só 3 bits (com folga de ±16) para
+  tolerar arredondamento. O `entorno` é desenhado em preto, para tapar o que fica atrás dele.
+- **Vidro.** O *blending* mistura com o que já está no buffer, então o vidro é desenhado depois de
+  tudo o que é opaco, e com `glDepthMask(GL_FALSE)` para não esconder o que vem atrás.
 
 ## O que pode ser melhorado
 
 - **Recorte das partes**: hoje é por retângulos, então as bordas das partes encostadas no chão ficam
   "quadradas". Dá para recortar à mão no Blender, ou usar polígonos em vez de retângulos no script.
 - **Qualidade de perto**: a fotogrametria fica borrada a menos de ~20 m e o chão em volta da
-  pirâmide tem cacos soltos (os espelhos d'água mal capturados). Dá para aumentar a textura
-  (o original tem 4096 px; usamos 2048) e refazer as pirâmides menores do mesmo jeito que a grande.
+  pirâmide tem cacos soltos (os espelhos d'água mal capturados). A foto inteira do modelo (museu e
+  cidade) é uma imagem só de 4096 px, então esse é o teto de nitidez; passar disso exige outro
+  modelo. Dá também para refazer as pirâmides menores do mesmo jeito que a grande.
+- **Céu**: o degradê é desenhado na tela (em cima escuro, embaixo claro), não no mundo; olhando
+  para cima ou para baixo o horizonte do céu não acompanha o horizonte de verdade. Uma cúpula em
+  volta da câmera, com a cor pela altura, resolveria.
 - **Desempenho**: *display lists* são do OpenGL antigo; com mais tempo, *vertex buffer objects* e
   descarte de partes fora da visão (*frustum culling*).
 - **Colisão** na câmera livre (hoje ela atravessa paredes).
-- *(as outras frentes acrescentam aqui)*
+- **Holofotes**: a luz do OpenGL 2.1 é calculada por vértice, então um *spot* só aparece bem em
+  malhas com muitos vértices (as fachadas); na pirâmide, de 4 triângulos, ele marca pouco.
+  Com shaders daria para calcular por pixel; sem eles, dá para subdividir as faces da pirâmide.
+- **Sombras** projetadas do sol (fora do escopo do pipeline fixo sem extensões).
+- **Picking por raio** (*ray-casting*): sem o segundo desenho no clique, e dá para dizer o ponto
+  exato clicado, não só a parte.
+- **Vidro**: as faces da pirâmide não são ordenadas da mais longe para a mais perto; com mais faces
+  transparentes seria preciso ordenar para a mistura sair certa.
+- **Textos**: mais partes clicáveis (o Arc du Carrousel não ficou separado no modelo) e imagens no
+  painel.
 
 ## O que cada integrante fez
 
 | Integrante | Frente | O que fez |
 |---|---|---|
 | Pedro Lucas | 1 — Câmeras e visita (práticas 02 e 06) | base do projeto (janela, Makefile, testes); câmeras orbital, de cima, livre e visita guiada em Bézier; script de conversão do modelo; carregamento do modelo por partes |
-| *(nome)* | 2 — Luz e texturas (práticas 04 e 05) | **(a fazer)** |
-| *(nome)* | 3 — Modelo, picking e explodida (prática 03) | **(a fazer)** |
+| Erick | 2 — Luz e texturas (práticas 04 e 05) | sol que gira com a hora, cor do céu, holofotes *spot* à noite, FLAT/SMOOTH com sol e lua no céu (`luz.*`); chão xadrez procedural com mipmap e `GL_REPEAT`, chão grande em volta do modelo e tecla de texturas (`textura.*`, `cena.*`) |
+| Cauet Nunes | 3 — Modelo, picking e explodida (prática 03) | picking por cor com destaque da parte e painel com a história (`picking.*`, `hud.*`, `textos.*`); textos históricos de cada parte; vista explodida, liga/desliga z-buffer e vidro transparente (`explodida.h`, `main.cpp`); ajuda na tela |
 
 ## Créditos
 

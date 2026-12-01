@@ -17,6 +17,7 @@ struct Parte {
    bool vidro;         // material com d < 1 no .mtl
    GLuint textura;     // textura do map_Kd (0 = sem textura)
    int triangulos;
+   float alfa;         // d do .mtl: 1 = opaco; o vidro da piramide e 0.55 (Frente 3: blending)
 };
 
 // so le o arquivo (sem OpenGL): nome, centro, vidro e triangulos de cada parte

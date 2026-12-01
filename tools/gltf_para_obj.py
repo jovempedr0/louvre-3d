@@ -519,6 +519,16 @@ def separar(V, F, partes, raio):
     return grupos
 
 
+def realcar(img, contraste=1.15, cor=1.2, nitidez=60):
+    """A fotogrametria sai acinzentada e sem contraste (a luz difusa do dia da captura). Um pouco
+    mais de contraste e de saturacao, e uma mascara de nitidez leve, deixam as fachadas mais vivas.
+    Valores baixos de proposito: alem disso as costuras do mosaico de fotos comecam a aparecer."""
+    from PIL import ImageEnhance, ImageFilter
+    img = ImageEnhance.Contrast(img).enhance(contraste)
+    img = ImageEnhance.Color(img).enhance(cor)
+    return img.filter(ImageFilter.UnsharpMask(radius=2, percent=nitidez, threshold=3))
+
+
 def escrever_obj(saida, V, N, T, grupos, partes, nome_textura, textura_vidro='vidro.png'):
     os.makedirs(saida, exist_ok=True)
     vidro = {p['nome'] for p in partes if p.get('vidro')}
@@ -596,6 +606,8 @@ def main():
     ap.add_argument('--mapa', action='store_true', help='so desenha a vista de cima com as regioes')
     ap.add_argument('--area', type=float, nargs=4, metavar=('X0', 'X1', 'Z0', 'Z1'), help='recorte do mapa')
     ap.add_argument('--textura', type=int, default=2048, help='lado da textura de saida em px')
+    ap.add_argument('--sem-realce', action='store_true',
+                    help='nao aumenta contraste/cor/nitidez da textura (ver realcar)')
     ap.add_argument('--piramide', choices=('foto', 'losangos', 'original'), default='foto',
                     help='foto: forma reta com a cor da fotogrametria (padrao); losangos: forma reta '
                          'com a malha de vidro desenhada; original: a da fotogrametria, com a dobra')
@@ -645,8 +657,10 @@ def main():
     from PIL import Image
     nome_tex = 'louvre.jpg'
     os.makedirs(args.saida, exist_ok=True)
-    Image.open(textura).convert('RGB').resize((args.textura, args.textura), Image.LANCZOS) \
-        .save(os.path.join(args.saida, nome_tex), quality=90)
+    tex = Image.open(textura).convert('RGB').resize((args.textura, args.textura), Image.LANCZOS)
+    if not args.sem_realce:
+        tex = realcar(tex)
+    tex.save(os.path.join(args.saida, nome_tex), quality=92)
     textura_vidro = nome_tex   # original: a piramide usa a textura da fotogrametria
     if args.piramide == 'losangos':
         textura_vidro = 'vidro.png'
