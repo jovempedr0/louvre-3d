@@ -183,7 +183,8 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
 - **Picking com a vista explodida.** O desenho de cores do picking precisa usar exatamente o mesmo
   `glTranslatef` do desenho na tela, senão o clique numa parte afastada achava o lugar antigo dela.
   As duas funções usam o mesmo `deslocamento()`.
-- **Cor exata no picking.** Luz, textura, *dither* e *blend* mudam a cor que chega ao pixel; no
+- **Cor exata no picking.** Luz, textura, *dither*, *blend* e neblina mudam a cor que chega ao
+  pixel (com a neblina ligada, a câmera longe fazia o clique não achar nada); no
   desenho do picking tudo isso é desligado, e cada canal usa só 3 bits (com folga de ±16) para
   tolerar arredondamento. O `entorno` é desenhado em preto, para tapar o que fica atrás dele.
 - **Vidro.** O *blending* mistura com o que já está no buffer, então o vidro é desenhado depois de
