@@ -25,7 +25,7 @@ static bool arrastando = false;
 static std::vector<Parte> partes;        // o Louvre, uma parte por objeto do .obj
 static const char *CAMINHO_MODELO = "assets/louvre/louvre.obj";
 static std::map<std::string, InfoParte> textos;   // historia de cada parte clicavel (Frente 3)
-static bool ajudaVisivel = false;
+static bool ajudaVisivel = true;    // abre mostrando os controles; h esconde
 static int selecionada = -1;             // indice em partes da parte clicada; -1 = nenhuma
 static int apertouX = 0, apertouY = 0;   // onde o botao desceu: separa clique de arrasto
 static Vec3 centro = {0, 0, 0};          // centro das partes (sem o entorno): de onde elas se afastam

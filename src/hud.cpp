@@ -74,8 +74,8 @@ void hudAjuda(bool visivel, int largura, int altura)
       {"1 2 3 4", "câmera orbital / de cima / livre / visita guiada"},
       {"arrastar", "gira a câmera (orbital) ou olha em volta (livre)"},
       {"w a s d", "anda na câmera livre (q e sobem/descem)"},
-      {"+ -", "zoom, ou velocidade da visita"},
-      {"espaço", "pausa a visita"},
+      {"+ -", "zoom (câmeras 1 e 2) ou velocidade da visita (4)"},
+      {"espaço", "pausa a visita (câmeras 2 e 4)"},
       {"n", "ciclo dia/noite automático"},
       {"[ ]", "hora -1 / +1"},
       {"f", "FLAT / SMOOTH"},
@@ -83,7 +83,7 @@ void hudAjuda(bool visivel, int largura, int altura)
       {"t", "texturas"},
       {"x", "vista explodida"},
       {"z", "z-buffer ligado / desligado"},
-      {"clique", "mostra a história da parte"},
+      {"clique", "mostra a história da parte (no vazio, fecha)"},
       {"h", "esconde esta ajuda"},
       {"Esc", "sai"},
    };
@@ -91,11 +91,14 @@ void hudAjuda(bool visivel, int largura, int altura)
    comecar2D(largura, altura);
    if (!visivel) {
       glColor3f(1, 1, 1);
-      hudTexto(MARGEM, altura - MARGEM, "h: ajuda");
+      hudTexto(MARGEM, MARGEM + 12, "h: ajuda");
    } else {
-      caixa(MARGEM, MARGEM, 400, MARGEM * 2 + n * LINHA);
+      const int TITULO = 24;
+      caixa(MARGEM, MARGEM, 400, MARGEM * 2 + TITULO + n * LINHA);
+      glColor3f(1, 1, 1);
+      textoFonte(MARGEM * 2, MARGEM + 22, utf8ParaLatin1("Como usar"), GLUT_BITMAP_HELVETICA_18);
       for (int i = 0; i < n; i++) {
-         int y = MARGEM + 12 + MARGEM / 2 + i * LINHA;
+         int y = MARGEM + TITULO + 12 + MARGEM / 2 + i * LINHA;
          glColor3f(1.0f, 0.85f, 0.35f);   // a fonte e proporcional: tecla e descricao em colunas fixas
          hudTexto(MARGEM * 2, y, utf8ParaLatin1(teclas[i][0]));
          glColor3f(1, 1, 1);

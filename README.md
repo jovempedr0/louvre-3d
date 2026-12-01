@@ -74,7 +74,7 @@ Outros alvos: `make` (só compila), `make testes` (testes das partes que não pr
 | `x` | vista explodida: as partes se afastam do centro (e voltam) em 0,8 s |
 | `z` | liga/desliga o z-buffer (mostra a oclusão errada) |
 | clique | seleciona uma parte e mostra a história dela; clique no vazio fecha o painel |
-| `h` | ajuda na tela |
+| `h` | mostra/esconde o menu de ajuda no canto superior esquerdo (abre visível) |
 | `Esc` | sai |
 
 ## Elementos de cada atividade prática
