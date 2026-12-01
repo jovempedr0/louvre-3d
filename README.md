@@ -39,10 +39,11 @@ Sketchfab Standard), não está no repositório: o `.obj` tem 155 MB e o GitHub 
 2. De dentro desta pasta:
 
 ```bash
-python3 tools/gltf_para_obj.py ~/Downloads/the_louvre assets/louvre
+python3 tools/gltf_para_obj.py ~/Downloads/the_louvre assets/louvre --textura 4096
 ```
 
-Leva ~80 s. `--piramide losangos` ou `--piramide original` trocam a versão da pirâmide (ver
+Leva ~2 min. `--textura 4096` usa a foto inteira (o padrão, 2048, reduz a 1/4 dos pixels); o script
+também dá um realce leve de contraste, cor e nitidez na textura (`--sem-realce` desliga). `--piramide losangos` ou `--piramide original` trocam a versão da pirâmide (ver
 "Principais problemas encontrados").
 
 Sem esse passo o programa abre mesmo assim, com uma cena provisória (blocos), e avisa no terminal.
@@ -82,7 +83,7 @@ Outros alvos: `make` (só compila), `make testes` (testes das partes que não pr
 | 01 Introdução ao OpenGL | janela GLUT com double buffer e z-buffer, laço de `display`/`idle`, primitivas (chão e cena provisória) | `main.cpp`, `cena.cpp` | ✅ |
 | 02 Visualização 3D | `gluLookAt` em quatro câmeras; `gluPerspective` × `glOrtho` (vista de cima); vetor *up* (0,0,−1) olhando para baixo | `camera.cpp` | ✅ |
 | 03 Transformações e visibilidade | vista explodida com `glPushMatrix`/`glTranslatef`; liga/desliga z-buffer; vidro da pirâmide com *blending* | `main.cpp`, `explodida.h` | a fazer |
-| 04 Iluminação e sombreamento | sol direcional (`w = 0`) que gira com a hora e muda de cor perto do horizonte; cor do céu acompanhando; dois holofotes *spot* (`w = 1`, corte de 35°) apontados para a pirâmide à noite; ambiente azulado à noite; FLAT × SMOOTH no sol/lua | `luz.cpp`, `main.cpp` | ✅ |
+| 04 Iluminação e sombreamento | sol direcional (`w = 0`) que gira com a hora e muda de cor perto do horizonte; cor do céu acompanhando; dois holofotes *spot* (`w = 1`, corte de 35°) apontados para a pirâmide à noite; ambiente azulado à noite; FLAT × SMOOTH no sol/lua; neblina (`glFog`, `GL_LINEAR`) da cor do horizonte; céu em degradê (interpolação SMOOTH entre duas cores) | `luz.cpp`, `main.cpp` | ✅ |
 | 05 Texturas | textura da fotogrametria com `stb_image` e mipmaps (`GL_MODULATE`, a luz continua valendo); chão xadrez procedural (como o `checker.c`) com `GL_REPEAT` repetido 200 vezes; tecla `t` | `textura.cpp`, `cena.cpp`, `modelo.cpp` | ✅ |
 | 06 Curvas paramétricas | visita guiada por 2 Bézier cúbicas com continuidade C1, avaliada por Bernstein; caminho desenhado com `glMap1f` | `bezier.cpp`, `camera.cpp` | ✅ |
 
@@ -159,8 +160,15 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
   (só um pixel tinha profundidade). Solução: a cor do sol e da lua é calculada por vértice no
   nosso código (difusa de Lambert, `N·L`) com a iluminação do OpenGL desligada; o `glShadeModel`
   continua valendo, porque o SMOOTH interpola as cores dos vértices.
-- **Luz que satura.** A textura da fotogrametria já tem sol e sombra "pintados": com difusa forte
-  tudo fica branco. De dia o ambiente é 0,5 e a difusa do sol 0,6.
+- **Luz que satura e textura "paia".** A textura da fotogrametria já tem sol e sombra "pintados":
+  com ambiente 0,5 + difusa 0,6 a soma passava de 1, a cor saturava e o modelo ficava acinzentado e
+  lavado. Agora, de dia, o ambiente é 0,7 e a difusa do sol 0,3 (somando no máximo 1, testado):
+  a foto aparece quase como foi capturada e ainda sobra difusa para as faces da pirâmide terem tons
+  diferentes. Junto com isso: textura em 4096 px em vez de 2048 e um realce leve de contraste e cor.
+- **Cidade "derretida" e horizonte vazio.** A fotogrametria em volta do museu é de baixa qualidade e,
+  além do chão grande, o céu de uma cor só deixava a cena com cara de inacabada. Uma neblina linear
+  (`glFog`) da cor do horizonte, de 350 a 900 m da câmera, apaga a cidade ao longe e a borda do chão
+  sem encostar no museu; o céu virou um degradê do horizonte (claro) para o alto (mais fundo).
 - *(a Frente 3 acrescenta aqui)*
 
 ## O que pode ser melhorado
@@ -168,8 +176,12 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
 - **Recorte das partes**: hoje é por retângulos, então as bordas das partes encostadas no chão ficam
   "quadradas". Dá para recortar à mão no Blender, ou usar polígonos em vez de retângulos no script.
 - **Qualidade de perto**: a fotogrametria fica borrada a menos de ~20 m e o chão em volta da
-  pirâmide tem cacos soltos (os espelhos d'água mal capturados). Dá para aumentar a textura
-  (o original tem 4096 px; usamos 2048) e refazer as pirâmides menores do mesmo jeito que a grande.
+  pirâmide tem cacos soltos (os espelhos d'água mal capturados). A foto inteira do modelo (museu e
+  cidade) é uma imagem só de 4096 px, então esse é o teto de nitidez; passar disso exige outro
+  modelo. Dá também para refazer as pirâmides menores do mesmo jeito que a grande.
+- **Céu**: o degradê é desenhado na tela (em cima escuro, embaixo claro), não no mundo; olhando
+  para cima ou para baixo o horizonte do céu não acompanha o horizonte de verdade. Uma cúpula em
+  volta da câmera, com a cor pela altura, resolveria.
 - **Desempenho**: *display lists* são do OpenGL antigo; com mais tempo, *vertex buffer objects* e
   descarte de partes fora da visão (*frustum culling*).
 - **Colisão** na câmera livre (hoje ela atravessa paredes).
