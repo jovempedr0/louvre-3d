@@ -2,8 +2,6 @@
 
 Projeto final de Computação Gráfica (UFPB 2026.2, prof. Davi Santos).
 
-> 🚧 README em construção: as seções marcadas com **(a fazer)** são preenchidas conforme cada frente termina.
-
 ![Câmera orbital sobre a Cour Napoléon](docs/imagens/orbital.png)
 
 ## O que o programa faz
@@ -20,6 +18,8 @@ O modelo é uma fotogrametria do Louvre real (583 mil triângulos, com textura),
 script nosso que separa as partes clicáveis.
 
 ![À noite: céu escuro e os holofotes acesos na pirâmide e na Ala Richelieu](docs/imagens/noite.png)
+
+![Clique na Ala Denon: ela brilha em amarelo e o painel mostra a história dela](docs/imagens/painel.png)
 
 ## Como compilar e executar
 
