@@ -12,6 +12,9 @@
 #include "modelo.h"
 #include "luz.h"
 #include "textura.h"
+#include "textos.h"
+#include "picking.h"
+#include "explodida.h"
 #include <string>
 
 static void testaVec3()
@@ -73,6 +76,7 @@ static void testaModelo()
    assert(p[0].vidro && !p[1].vidro);
    assert(std::fabs(p[0].centro.y - 3.5f) < 0.01f && std::fabs(p[1].centro.x - 25) < 0.01f);
    assert(p[0].triangulos == 4 && p[1].triangulos == 1);
+   assert(std::fabs(p[0].alfa - 0.55f) < 1e-6f && p[1].alfa == 1.0f);   // d do .mtl (Frente 3: vidro)
    // o centro do modelo ignora o "entorno" e e a media dos centros das partes
    p.push_back(Parte{"entorno", 0, Vec3{1000, 0, 0}, false, 0, 1});
    assert(std::fabs(centroModelo(p).x - 12.5f) < 0.01f);
@@ -123,6 +127,76 @@ static void testaTextura()
    assert(!texturaTecla('x'));
 }
 
+// Frente 3: textos historicos (UTF-8 no arquivo, Latin-1 para o glutBitmapCharacter)
+static void testaTextos()
+{
+   assert(utf8ParaLatin1("Pir\xC3\xA2mide") == "Pir\xE2mide");
+   assert(utf8ParaLatin1("Napol\xC3\xA9on") == "Napol\xE9on");
+   assert(utf8ParaLatin1("\xE2\x82\xAC") == "?");          // euro nao existe em Latin-1
+   assert(utf8ParaLatin1("abc") == "abc");
+   auto l = quebrarLinhas("um dois tres quatro", 9);
+   assert((l == std::vector<std::string>{"um dois", "tres", "quatro"}));
+   assert(quebrarLinhas("", 9).empty());
+   assert((quebrarLinhas("supercalifragilistico x", 5) == std::vector<std::string>{"supercalifragilistico", "x"}));
+   // comentario, linha vazia e linha sem "|" sao ignorados; acentos convertidos ao carregar
+   auto m = carregarTextos("tests/dados/textos_mini.txt");
+   assert(m.size() == 3 && m["piramide"].titulo == "Pir\xE2mide" && m["piramide"].texto == "Texto da pir\xE2mide.");
+   assert(m["cour_napoleon"].titulo == "Cour Napol\xE9on");
+   // o arquivo de verdade tem as 9 partes clicaveis do modelo
+   auto t = carregarTextos("assets/textos.txt");
+   const char *partes[] = {"piramide", "piramide_menor_1", "piramide_menor_2", "piramide_menor_3",
+                           "pavillon_horloge", "ala_sully", "ala_richelieu", "ala_denon", "cour_napoleon"};
+   for (const char *nome : partes) {
+      assert(t.count(nome) && !t[nome].titulo.empty() && !t[nome].texto.empty());
+      assert(t[nome].texto.find('?') == std::string::npos);   // nenhum caractere fora do Latin-1
+   }
+   assert(carregarTextos("assets/nao_existe.txt").empty());
+   // arquivo salvo em Windows-1252 (nao UTF-8): o byte solto vira "?" sem engolir as letras seguintes
+   assert(utf8ParaLatin1("Pir\xE2mide") == "Pir?mide");
+   assert(utf8ParaLatin1("\x80" "a") == "?a");
+   assert(utf8ParaLatin1("\xC3") == "?");                    // UTF-8 cortado no fim
+   // espacos nas pontas do nome sao ignorados (erro comum ao editar o arquivo)
+   assert(m.count("ala_x") && m["ala_x"].titulo == "Ala X");
+   // conferir nomes: parte do modelo sem texto (menos o entorno) e texto sem parte no modelo
+   std::vector<std::string> semTexto, semParte;
+   conferirTextos({"piramide", "entorno", "ala_denon"}, m, semTexto, semParte);
+   assert((semTexto == std::vector<std::string>{"ala_denon"}));
+   assert((semParte == std::vector<std::string>{"ala_x", "cour_napoleon"}));
+}
+
+// Frente 3: picking por cor (cada parte desenhada com uma cor unica; o pixel lido diz qual e)
+static void testaPicking()
+{
+   unsigned char c[3];
+   for (int id = 0; id <= 510; id++) { corDoId(id, c); assert(idDaCor(c) == id); }
+   corDoId(5, c); c[0] += 10; c[1] -= 10; assert(idDaCor(c) == 5);   // tolera erro de arredondamento
+   unsigned char preto[3] = {0, 0, 0};
+   assert(idDaCor(preto) == -1);                                       // fundo: nada selecionado
+   int fx, fy;
+   paraFramebuffer(100, 50, 2.0f, 1440, fx, fy);   // Retina: 2 pixels por ponto, y de baixo para cima
+   assert(fx == 200 && fy == 1440 - 1 - 100);
+   paraFramebuffer(0, 0, 1.0f, 720, fx, fy);
+   assert(fx == 0 && fy == 719);
+   // clique x arrasto: ate 3 px entre apertar e soltar e clique
+   assert(ehClique(10, 10, 13, 10) && ehClique(10, 10, 12, 12) && !ehClique(10, 10, 14, 10));
+}
+
+// Frente 3: vista explodida (cada parte se afasta do centro, so no plano do chao)
+static void testaExplodida()
+{
+   Vec3 c{0, 0, 0}, p{10, 4, 0};
+   assert(comprimento(deslocamentoExplodida(p, c, 0)) == 0);
+   Vec3 d = deslocamentoExplodida(p, c, 1);
+   assert(std::fabs(d.x - 10 * FATOR_EXPLODIDA) < 1e-5f && d.y == 0);   // nao afunda no chao
+   Vec3 meio = deslocamentoExplodida(p, c, 0.5f);
+   assert(std::fabs(meio.x - d.x / 2) < 1e-5f);
+   // a animacao leva 0,8 s de 0 a 1 e para nos extremos; janela travada nao pula
+   assert(std::fabs(avancarExplodida(0, true, 0.08f) - 0.1f) < 1e-5f);
+   assert(avancarExplodida(0.95f, true, 0.1f) == 1.0f);
+   assert(avancarExplodida(0.05f, false, 0.1f) == 0.0f);
+   assert(std::fabs(avancarExplodida(0, true, 5.0f) - 0.125f) < 1e-5f);   // dt limitado a 0,1 s
+}
+
 int main()
 {
    testaVec3();
@@ -131,6 +205,9 @@ int main()
    testaModelo();
    testaLuz();
    testaTextura();
+   testaTextos();
+   testaPicking();
+   testaExplodida();
    puts("OK");
    return 0;
 }
