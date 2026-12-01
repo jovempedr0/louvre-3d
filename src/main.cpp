@@ -9,6 +9,7 @@
 #include "cena.h"
 #include "camera.h"
 #include "modelo.h"
+#include "luz.h"
 #include <vector>
 
 static int largura = 1280, altura = 720;
@@ -39,32 +40,17 @@ static void desenharProvisorio()
    }
 }
 
-// provisorio ate a Frente 2: uma luz fixa para os volumes aparecerem
-static void luzProvisoria()
-{
-   // sol de fim de tarde, bem de lado: cada face da piramide recebe uma intensidade diferente
-   const GLfloat pos[] = {0.8f, 0.7f, 0.2f, 0.0f};
-   const GLfloat ambiente[] = {0.5f, 0.5f, 0.5f, 1.0f};   // a textura da fotogrametria ja tem sombra
-   // difusa baixa: com a padrao (1,1,1) + ambiente a cor satura no branco e as faces da piramide
-   // viradas para a luz ficam todas iguais (a piramide parece "chapada")
-   const GLfloat difusa[] = {0.6f, 0.6f, 0.6f, 1.0f};
-   glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambiente);
-   glLightfv(GL_LIGHT0, GL_DIFFUSE, difusa);
-   glEnable(GL_LIGHTING);
-   glEnable(GL_LIGHT0);
-   glEnable(GL_COLOR_MATERIAL);
-   glLightfv(GL_LIGHT0, GL_POSITION, pos);
-}
-
 static void display()
 {
-   glClearColor(0.55f, 0.75f, 0.95f, 1.0f);
+   Vec3 ceu = corCeu(luzHora());   // o fundo e o ceu: muda com a hora
+   glClearColor(ceu.x, ceu.y, ceu.z, 1.0f);
    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
    glMatrixMode(GL_MODELVIEW);
    glLoadIdentity();
    cameraAplicar();
-   luzProvisoria();   // depois da camera: a luz fica presa ao mundo, nao a camera
+   luzAplicar();      // depois da camera: a luz fica presa ao mundo, nao a camera
+   luzDesenharCeu();
 
    if (partes.empty()) {
       desenharChao();
@@ -89,6 +75,7 @@ static void teclado(unsigned char k, int, int)
 {
    if (k == 27) exit(0);
    if (cameraTecla(k)) return;
+   if (luzTecla(k)) return;
 }
 
 static void mouse(int botao, int estado, int x, int y)
@@ -109,6 +96,7 @@ static void idle()
 {
    int agora = glutGet(GLUT_ELAPSED_TIME);
    cameraAtualizar((agora - tempoAnterior) / 1000.0f);
+   luzAtualizar((agora - tempoAnterior) / 1000.0f);
    tempoAnterior = agora;
    if (agora - ultimoFps >= 2000) {
       printf("fps: %.1f\n", quadros * 1000.0 / (agora - ultimoFps));
@@ -128,6 +116,7 @@ int main(int argc, char **argv)
    glEnable(GL_DEPTH_TEST);
    glEnable(GL_NORMALIZE);   // o glScalef das alas estica as normais
    cenaInit();
+   luzInit();
    if (!carregarModelo(CAMINHO_MODELO, partes))
       printf("Sem o modelo do Louvre: mostrando a cena provisoria.\n"
              "Para gerar: python3 tools/gltf_para_obj.py ~/Downloads/the_louvre assets/louvre\n");

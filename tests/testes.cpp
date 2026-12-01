@@ -10,6 +10,7 @@
 #include "bezier.h"
 #include "camera.h"
 #include "modelo.h"
+#include "luz.h"
 #include <string>
 
 static void testaVec3()
@@ -77,12 +78,24 @@ static void testaModelo()
    assert(!lerPartes("tests/dados/nao_existe.obj", p, erro) && !erro.empty());
 }
 
+// Frente 2: o sol nasce as 6h, fica no alto ao meio-dia e some as 18h; o ceu acompanha
+static void testaLuz()
+{
+   assert(direcaoSol(12).y > 0.9f && direcaoSol(0).y < 0);
+   assert(direcaoSol(8).y > 0 && direcaoSol(20).y < 0);
+   assert(ehNoite(22) && !ehNoite(12) && ehNoite(5.9f) && !ehNoite(6));
+   assert(corCeu(12).z > corCeu(0).z);              // ceu de dia mais claro que a noite
+   assert(corCeu(18).x > corCeu(12).x);             // por do sol puxado para o laranja
+   assert(std::fabs(comprimento(direcaoSol(9)) - 1) < 1e-4f);   // direcao unitaria
+}
+
 int main()
 {
    testaVec3();
    testaBezier();
    testaVisita();
    testaModelo();
+   testaLuz();
    puts("OK");
    return 0;
 }
