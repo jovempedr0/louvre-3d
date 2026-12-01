@@ -19,6 +19,8 @@ Mostra o **Museu do Louvre** em 3D, em OpenGL 2.1 (pipeline fixo) com C++ e GLUT
 O modelo é uma fotogrametria do Louvre real (583 mil triângulos, com textura), convertido por um
 script nosso que separa as partes clicáveis.
 
+![À noite: céu escuro e os holofotes acesos na pirâmide e na Ala Richelieu](docs/imagens/noite.png)
+
 ## Como compilar e executar
 
 Dependências:
