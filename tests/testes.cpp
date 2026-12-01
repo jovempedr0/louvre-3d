@@ -11,6 +11,7 @@
 #include "camera.h"
 #include "modelo.h"
 #include "luz.h"
+#include "textura.h"
 #include <string>
 
 static void testaVec3()
@@ -89,6 +90,22 @@ static void testaLuz()
    assert(std::fabs(comprimento(direcaoSol(9)) - 1) < 1e-4f);   // direcao unitaria
 }
 
+// Frente 2: o xadrez do chao alterna de cor a cada "bit" pixels (como o makeCheckImage do checker.c)
+static void testaTextura()
+{
+   std::vector<unsigned char> img(64 * 64 * 3);
+   imagemXadrez(64, 8, img.data());
+   const unsigned char *p00 = &img[0], *p80 = &img[8 * 3], *p88 = &img[(8 * 64 + 8) * 3];
+   assert(p00[0] != p80[0]);                                      // casa vizinha: outra cor
+   assert(p00[0] == p88[0] && p00[1] == p88[1] && p00[2] == p88[2]);   // na diagonal: a mesma
+   assert(img[(7 * 64 + 7) * 3] == p00[0]);                       // a casa tem 8 pixels de lado
+   // tecla t liga/desliga as texturas; outras teclas nao sao dela
+   assert(texturasLigadas());
+   assert(texturaTecla('t') && !texturasLigadas());
+   assert(texturaTecla('t') && texturasLigadas());
+   assert(!texturaTecla('x'));
+}
+
 int main()
 {
    testaVec3();
@@ -96,6 +113,7 @@ int main()
    testaVisita();
    testaModelo();
    testaLuz();
+   testaTextura();
    puts("OK");
    return 0;
 }

@@ -10,6 +10,7 @@
 #include "camera.h"
 #include "modelo.h"
 #include "luz.h"
+#include "textura.h"
 #include <vector>
 
 static int largura = 1280, altura = 720;
@@ -56,6 +57,7 @@ static void display()
       desenharChao();
       desenharProvisorio();
    } else {
+      desenharChaoGrande();
       for (const Parte &p : partes) desenharParte(p);
    }
    cameraDesenharExtras();
@@ -76,6 +78,7 @@ static void teclado(unsigned char k, int, int)
    if (k == 27) exit(0);
    if (cameraTecla(k)) return;
    if (luzTecla(k)) return;
+   if (texturaTecla(k)) return;
 }
 
 static void mouse(int botao, int estado, int x, int y)

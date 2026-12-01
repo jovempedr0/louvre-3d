@@ -92,7 +92,8 @@ bool carregarModelo(const char *caminhoObj, std::vector<Parte> &partes)
 
 void desenharParte(const Parte &p)
 {
-   if (p.textura) {
+   bool comTextura = p.textura && texturasLigadas();   // tecla t (Frente 2)
+   if (comTextura) {
       glEnable(GL_TEXTURE_2D);
       glBindTexture(GL_TEXTURE_2D, p.textura);
    }
@@ -111,7 +112,7 @@ void desenharParte(const Parte &p)
       glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, nada);
       glLightModeli(GL_LIGHT_MODEL_COLOR_CONTROL, GL_SINGLE_COLOR);
    }
-   if (p.textura) glDisable(GL_TEXTURE_2D);
+   if (comTextura) glDisable(GL_TEXTURE_2D);
 }
 
 Vec3 centroModelo(const std::vector<Parte> &partes)
