@@ -106,11 +106,13 @@ static void selecionar(int x, int y)
    glClearColor(0, 0, 0, 1);   // preto = fundo (idDaCor devolve -1)
    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
    // a cor precisa chegar ao pixel exatamente como foi pedida: luz e textura mudariam a cor,
-   // o dither mistura pixels vizinhos e o blend mistura com o fundo
+   // o dither mistura pixels vizinhos, o blend mistura com o fundo e a neblina mistura com a
+   // cor do ceu (com a camera longe, o clique nao achava nada)
    glDisable(GL_LIGHTING);
    glDisable(GL_TEXTURE_2D);
    glDisable(GL_DITHER);
    glDisable(GL_BLEND);
+   glDisable(GL_FOG);
    glEnable(GL_DEPTH_TEST);   // mesmo com a tecla z: so a parte da frente pode ser escolhida
    glMatrixMode(GL_MODELVIEW);
    glLoadIdentity();

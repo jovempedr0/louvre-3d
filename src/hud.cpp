@@ -14,6 +14,7 @@ static void comecar2D(int largura, int altura)
    glDisable(GL_LIGHTING);
    glDisable(GL_TEXTURE_2D);
    glDisable(GL_DEPTH_TEST);
+   glDisable(GL_FOG);   // o painel nao pode sumir na neblina
    glMatrixMode(GL_PROJECTION);
    glPushMatrix();
    glLoadIdentity();
