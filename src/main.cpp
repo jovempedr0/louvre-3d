@@ -137,6 +137,7 @@ static void display()
    Vec3 ceu = corCeu(luzHora());   // o fundo e o ceu: muda com a hora
    glClearColor(ceu.x, ceu.y, ceu.z, 1.0f);
    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+   luzDesenharFundo(largura, altura);   // ceu em degrade atras de tudo
 
    glMatrixMode(GL_MODELVIEW);
    glLoadIdentity();

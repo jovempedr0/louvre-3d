@@ -46,6 +46,69 @@ Vec3 corCeu(float h)
    return noite;
 }
 
+Vec3 corCeuTopo(float h)
+{
+   // o mesmo caminho do horizonte, com cores mais fundas: o degrade da profundidade ao ceu
+   const Vec3 noite = {0.005f, 0.01f, 0.04f}, laranja = {0.40f, 0.35f, 0.55f}, dia = {0.25f, 0.47f, 0.85f};
+   float e = direcaoSol(h).y;
+   if (e >= 0.3f) return dia;
+   if (e >= 0.0f) return misturar(laranja, dia, e / 0.3f);
+   if (e >= -0.15f) return misturar(noite, laranja, (e + 0.15f) / 0.15f);
+   return noite;
+}
+
+void intensidadesLuz(float h, float &ambiente, float &difusa)
+{
+   float e = direcaoSol(h).y;
+   // a textura da fotogrametria ja tem o sol e as sombras do dia em que foi fotografada: de dia
+   // a nossa luz quase so repete a foto (ambiente 0,7), com um pouco de difusa (0,3) para as faces
+   // da piramide terem tons diferentes. Somando no maximo 1, a cor nunca satura (nao "lava")
+   ambiente = 0.08f + 0.62f * limitar((e + 0.1f) / 0.4f, 0, 1);   // cai no crepusculo ate 0,08
+   difusa = 0.3f * limitar(e / 0.3f, 0, 1);                        // some com o sol no horizonte
+}
+
+void distanciasNeblina(float &inicio, float &fim)
+{
+   // a camera orbital fica a 160 m do centro e as alas a ate ~160 m dele: o museu fica livre.
+   // A cidade convertida (ate 300 m) se apaga aos poucos e o chao grande some antes da borda
+   inicio = 350;
+   fim = 900;
+}
+
+void luzDesenharFundo(int largura, int altura)
+{
+   // ceu em degrade: um retangulo do tamanho da janela com uma cor em cima e outra embaixo;
+   // o SMOOTH interpola entre elas (mesmo com a tecla f em FLAT, aqui o degrade e forcado)
+   Vec3 topo = corCeuTopo(hora), horiz = corCeu(hora);
+   glPushAttrib(GL_ENABLE_BIT | GL_LIGHTING_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT);
+   glDisable(GL_LIGHTING);
+   glDisable(GL_TEXTURE_2D);
+   glDisable(GL_FOG);
+   glDisable(GL_DEPTH_TEST);   // fica atras de tudo: nao testa nem grava profundidade
+   glDepthMask(GL_FALSE);
+   glShadeModel(GL_SMOOTH);
+   glMatrixMode(GL_PROJECTION);
+   glPushMatrix();
+   glLoadIdentity();
+   gluOrtho2D(0, largura, altura, 0);
+   glMatrixMode(GL_MODELVIEW);
+   glPushMatrix();
+   glLoadIdentity();
+   glBegin(GL_QUADS);
+   glColor3f(topo.x, topo.y, topo.z);
+   glVertex2i(0, 0);
+   glVertex2i(largura, 0);
+   glColor3f(horiz.x, horiz.y, horiz.z);
+   glVertex2i(largura, altura);
+   glVertex2i(0, altura);
+   glEnd();
+   glMatrixMode(GL_PROJECTION);
+   glPopMatrix();
+   glMatrixMode(GL_MODELVIEW);
+   glPopMatrix();
+   glPopAttrib();
+}
+
 float luzHora() { return hora; }
 
 static bool holofotesAcesos()
@@ -76,22 +139,33 @@ void luzAplicar()
    Vec3 d = direcaoSol(hora);
    // forca do sol: 0 abaixo do horizonte, sobe ate 1 quando ele passa de ~17 graus de altura
    float forca = limitar(d.y / 0.3f, 0, 1);
+   float amb, dif;
+   intensidadesLuz(hora, amb, dif);
    // sol baixo e alaranjado, sol alto e branco
    Vec3 cor = misturar(Vec3{1.0f, 0.6f, 0.35f}, Vec3{1, 1, 1}, forca) * forca;
-   // difusa baixa: a textura da fotogrametria ja tem sol e sombra "pintados"; com difusa 1 + ambiente
-   // a cor satura no branco e as faces da piramide viradas para o sol ficam todas iguais
-   const GLfloat difusa[] = {cor.x * 0.6f, cor.y * 0.6f, cor.z * 0.6f, 1};
+   const GLfloat difusa[] = {cor.x * dif, cor.y * dif, cor.z * dif, 1};
    const GLfloat especular[] = {cor.x, cor.y, cor.z, 1};   // brilho no vidro da piramide
    const GLfloat posicao[] = {d.x, d.y, d.z, 0};            // w = 0: luz direcional (sol no infinito)
    glLightfv(GL_LIGHT0, GL_DIFFUSE, difusa);
    glLightfv(GL_LIGHT0, GL_SPECULAR, especular);
    glLightfv(GL_LIGHT0, GL_POSITION, posicao);
 
-   // ambiente: 0,5 de dia, azulado e fraco a noite (para os holofotes aparecerem); passa
-   // de um para o outro no crepusculo, enquanto o sol esta perto do horizonte
-   Vec3 amb = misturar(Vec3{0.08f, 0.08f, 0.14f}, Vec3{0.5f, 0.5f, 0.5f}, limitar((d.y + 0.1f) / 0.4f, 0, 1));
-   const GLfloat ambiente[] = {amb.x, amb.y, amb.z, 1};
+   // ambiente: alto de dia, azulado e fraco a noite (para os holofotes aparecerem)
+   Vec3 a = misturar(Vec3{0.08f, 0.08f, 0.14f}, Vec3{0.7f, 0.7f, 0.7f}, (amb - 0.08f) / 0.62f);
+   const GLfloat ambiente[] = {a.x, a.y, a.z, 1};
    glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambiente);
+
+   // neblina linear da cor do horizonte: o que esta longe se mistura com o ceu, a cidade
+   // derretida da fotogrametria se apaga e a borda do chao grande desaparece
+   Vec3 ceu = corCeu(hora);
+   const GLfloat corNeblina[] = {ceu.x, ceu.y, ceu.z, 1};
+   float ini, fim;
+   distanciasNeblina(ini, fim);
+   glFogi(GL_FOG_MODE, GL_LINEAR);
+   glFogfv(GL_FOG_COLOR, corNeblina);
+   glFogf(GL_FOG_START, ini);
+   glFogf(GL_FOG_END, fim);
+   glEnable(GL_FOG);
 
    GLenum luzes[2] = {GL_LIGHT1, GL_LIGHT2};
    for (int i = 0; i < 2; i++) {
@@ -142,6 +216,7 @@ void luzDesenharCeu()
    // pelo pipeline sumia ou saia preta; com a cor calculada por vertice nao depende disso
    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
    glDisable(GL_LIGHTING);
+   glDisable(GL_FOG);   // a 600 m o sol e a lua sumiriam na neblina
    glDisable(GL_TEXTURE_2D);
    glPushMatrix();
    glTranslatef(c.x * 600, c.y * 600, c.z * 600);   // alem do modelo (raio 300 m), antes do far (1500)

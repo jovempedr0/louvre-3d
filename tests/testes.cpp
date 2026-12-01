@@ -92,6 +92,23 @@ static void testaLuz()
    assert(corCeu(12).z > corCeu(0).z);              // ceu de dia mais claro que a noite
    assert(corCeu(18).x > corCeu(12).x);             // por do sol puxado para o laranja
    assert(std::fabs(comprimento(direcaoSol(9)) - 1) < 1e-4f);   // direcao unitaria
+   // de dia a foto aparece quase pura: ambiente alto e a soma nao passa de 1 (nao "lava" a cor)
+   float amb, dif;
+   for (float h = 0; h < 24; h += 0.5f) { intensidadesLuz(h, amb, dif); assert(amb + dif <= 1.0f + 1e-5f); }
+   intensidadesLuz(12, amb, dif);
+   assert(amb >= 0.65f && dif > 0.1f);   // ainda sobra difusa para as faces terem tons diferentes
+   intensidadesLuz(23, amb, dif);
+   assert(amb < 0.15f && dif == 0);      // a noite so o ambiente fraco (e os holofotes)
+   // ceu em degrade: em cima mais escuro que no horizonte, a qualquer hora
+   for (float h : {0.0f, 7.0f, 12.0f, 18.0f}) {
+      Vec3 topo = corCeuTopo(h), horiz = corCeu(h);
+      assert(topo.x + topo.y + topo.z < horiz.x + horiz.y + horiz.z);
+   }
+   // neblina: nao encobre o museu visto da camera orbital (alas a ate ~320 m dela)
+   // e cobre tudo antes da borda do chao grande (1 km do centro)
+   float ini, fim;
+   distanciasNeblina(ini, fim);
+   assert(ini >= 320 && fim <= 950 && ini < fim);
 }
 
 // Frente 2: o xadrez do chao alterna de cor a cada "bit" pixels (como o makeCheckImage do checker.c)
