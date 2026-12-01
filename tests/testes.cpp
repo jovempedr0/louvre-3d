@@ -14,6 +14,7 @@
 #include "textura.h"
 #include "textos.h"
 #include "picking.h"
+#include "explodida.h"
 #include <string>
 
 static void testaVec3()
@@ -75,6 +76,7 @@ static void testaModelo()
    assert(p[0].vidro && !p[1].vidro);
    assert(std::fabs(p[0].centro.y - 3.5f) < 0.01f && std::fabs(p[1].centro.x - 25) < 0.01f);
    assert(p[0].triangulos == 4 && p[1].triangulos == 1);
+   assert(std::fabs(p[0].alfa - 0.55f) < 1e-6f && p[1].alfa == 1.0f);   // d do .mtl (Frente 3: vidro)
    // o centro do modelo ignora o "entorno" e e a media dos centros das partes
    p.push_back(Parte{"entorno", 0, Vec3{1000, 0, 0}, false, 0, 1});
    assert(std::fabs(centroModelo(p).x - 12.5f) < 0.01f);
@@ -151,6 +153,22 @@ static void testaPicking()
    assert(ehClique(10, 10, 13, 10) && ehClique(10, 10, 12, 12) && !ehClique(10, 10, 14, 10));
 }
 
+// Frente 3: vista explodida (cada parte se afasta do centro, so no plano do chao)
+static void testaExplodida()
+{
+   Vec3 c{0, 0, 0}, p{10, 4, 0};
+   assert(comprimento(deslocamentoExplodida(p, c, 0)) == 0);
+   Vec3 d = deslocamentoExplodida(p, c, 1);
+   assert(std::fabs(d.x - 10 * FATOR_EXPLODIDA) < 1e-5f && d.y == 0);   // nao afunda no chao
+   Vec3 meio = deslocamentoExplodida(p, c, 0.5f);
+   assert(std::fabs(meio.x - d.x / 2) < 1e-5f);
+   // a animacao leva 0,8 s de 0 a 1 e para nos extremos; janela travada nao pula
+   assert(std::fabs(avancarExplodida(0, true, 0.08f) - 0.1f) < 1e-5f);
+   assert(avancarExplodida(0.95f, true, 0.1f) == 1.0f);
+   assert(avancarExplodida(0.05f, false, 0.1f) == 0.0f);
+   assert(std::fabs(avancarExplodida(0, true, 5.0f) - 0.125f) < 1e-5f);   // dt limitado a 0,1 s
+}
+
 int main()
 {
    testaVec3();
@@ -161,6 +179,7 @@ int main()
    testaTextura();
    testaTextos();
    testaPicking();
+   testaExplodida();
    puts("OK");
    return 0;
 }

@@ -14,6 +14,7 @@
 #include "textos.h"
 #include "hud.h"
 #include "picking.h"
+#include "explodida.h"
 #include <vector>
 
 static int largura = 1280, altura = 720;
@@ -27,6 +28,10 @@ static std::map<std::string, InfoParte> textos;   // historia de cada parte clic
 static bool ajudaVisivel = false;
 static int selecionada = -1;             // indice em partes da parte clicada; -1 = nenhuma
 static int apertouX = 0, apertouY = 0;   // onde o botao desceu: separa clique de arrasto
+static Vec3 centro = {0, 0, 0};          // centro das partes (sem o entorno): de onde elas se afastam
+static float kExplodida = 0;             // 0 = montado, 1 = aberto
+static bool explodindo = false;          // para onde o k esta indo (tecla x)
+static bool zBuffer = true;              // tecla z
 
 // reserva para quem ainda nao gerou o modelo (ver README): piramide + tres alas
 static void desenharProvisorio()
@@ -51,21 +56,45 @@ static void desenharProvisorio()
 // so as partes com texto no assets/textos.txt sao clicaveis (o "entorno" nao tem)
 static bool clicavel(const Parte &p) { return textos.count(p.nome) > 0; }
 
-// o Louvre de verdade: a parte selecionada ganha um brilho amarelado (emissao do material)
+// vista explodida: o entorno (a cidade em volta) fica parado, as partes do museu se afastam
+static Vec3 deslocamento(const Parte &p)
+{
+   if (p.nome == "entorno") return Vec3{0, 0, 0};
+   return deslocamentoExplodida(p.centro, centro, kExplodida);
+}
+
+// uma parte na posicao da vista explodida; a selecionada ganha um brilho amarelado (emissao)
+static void desenharParteNoLugar(size_t i)
+{
+   bool destaque = (int)i == selecionada;
+   if (destaque) {
+      const GLfloat amarelo[] = {0.3f, 0.25f, 0.0f, 1};
+      glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, amarelo);
+   }
+   Vec3 d = deslocamento(partes[i]);
+   glPushMatrix();   // o translate vale so para esta parte
+   glTranslatef(d.x, d.y, d.z);
+   desenharParte(partes[i]);
+   glPopMatrix();
+   if (destaque) {
+      const GLfloat nada[] = {0, 0, 0, 1};
+      glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, nada);
+   }
+}
+
 static void desenharPartes()
 {
-   for (size_t i = 0; i < partes.size(); i++) {
-      bool destaque = (int)i == selecionada;
-      if (destaque) {
-         const GLfloat amarelo[] = {0.3f, 0.25f, 0.0f, 1};
-         glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, amarelo);
-      }
-      desenharParte(partes[i]);
-      if (destaque) {
-         const GLfloat nada[] = {0, 0, 0, 1};
-         glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, nada);
-      }
-   }
+   // primeiro tudo o que e opaco, depois o vidro: a mistura (blending) usa a cor que ja esta
+   // no buffer, entao o que fica atras do vidro precisa ter sido desenhado antes
+   for (size_t i = 0; i < partes.size(); i++)
+      if (!partes[i].vidro) desenharParteNoLugar(i);
+   glEnable(GL_BLEND);
+   glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);   // cor = alfa*vidro + (1-alfa)*o que tem atras
+   glDepthMask(GL_FALSE);   // o vidro e testado no z-buffer mas nao grava: nao esconde o que vem depois
+   for (size_t i = 0; i < partes.size(); i++)
+      if (partes[i].vidro) desenharParteNoLugar(i);
+   glDepthMask(GL_TRUE);
+   glDisable(GL_BLEND);
 }
 
 // picking por cor: desenha cada parte numa cor unica no back buffer e le o pixel do mouse.
@@ -90,7 +119,11 @@ static void selecionar(int x, int y)
       unsigned char cor[3] = {0, 0, 0};   // o entorno vai em preto: tapa o que fica atras dele
       if (clicavel(partes[i])) corDoId((int)i, cor);
       glColor3ubv(cor);
+      Vec3 d = deslocamento(partes[i]);   // o mesmo lugar em que a parte aparece na tela
+      glPushMatrix();
+      glTranslatef(d.x, d.y, d.z);
       glCallList(partes[i].lista);   // direto a lista: desenharParte liga textura e brilho
+      glPopMatrix();
    }
    int id = pickNoPixel(x, y);
    glPopAttrib();
@@ -140,6 +173,17 @@ static void teclado(unsigned char k, int, int)
    if (luzTecla(k)) return;
    if (texturaTecla(k)) return;
    if (k == 'h') ajudaVisivel = !ajudaVisivel;
+   if (k == 'x') {
+      explodindo = !explodindo;
+      printf("vista explodida: %s\n", explodindo ? "abrindo" : "fechando");
+   }
+   if (k == 'z') {
+      // sem o teste de profundidade vale a ordem de desenho: o que e desenhado por ultimo fica
+      // por cima, mesmo estando atras (as alas do fundo aparecem na frente da piramide)
+      zBuffer = !zBuffer;
+      if (zBuffer) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+      printf("z-buffer: %s\n", zBuffer ? "ligado" : "desligado");
+   }
 }
 
 static void mouse(int botao, int estado, int x, int y)
@@ -163,6 +207,7 @@ static void idle()
    int agora = glutGet(GLUT_ELAPSED_TIME);
    cameraAtualizar((agora - tempoAnterior) / 1000.0f);
    luzAtualizar((agora - tempoAnterior) / 1000.0f);
+   kExplodida = avancarExplodida(kExplodida, explodindo, (agora - tempoAnterior) / 1000.0f);
    tempoAnterior = agora;
    if (agora - ultimoFps >= 2000) {
       printf("fps: %.1f\n", quadros * 1000.0 / (agora - ultimoFps));
@@ -189,6 +234,7 @@ int main(int argc, char **argv)
    // o conversor ja poe a origem no meio da piramide, entao as cameras olham para (0,0,0)
    cameraInit(Vec3{0, 0, 0});
    textos = carregarTextos("assets/textos.txt");
+   centro = centroModelo(partes);
 
    glutDisplayFunc(display);
    glutReshapeFunc(reshape);
