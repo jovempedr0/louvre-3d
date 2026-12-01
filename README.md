@@ -12,7 +12,7 @@ Mostra o **Museu do Louvre** em 3D, em OpenGL 2.1 (pipeline fixo) com C++ e GLUT
 
 - **passear**: quatro câmeras (orbital, vista de cima ortográfica, livre em primeira pessoa e uma
   visita guiada que percorre a Cour Napoléon por curvas de Bézier); ciclo de dia e noite com
-  holofotes **(a fazer)**;
+  holofotes;
 - **explorar**: clicar numa parte do museu (pirâmide, alas, pavilhão…) e ler a história dela num
   painel na tela **(a fazer)**; separar as partes numa vista explodida **(a fazer)**.
 
@@ -64,8 +64,10 @@ Outros alvos: `make` (só compila), `make testes` (testes das partes que não pr
 | `2` | vista de cima (ortográfica): mostra o caminho da visita guiada; `+`/`-` zoom |
 | `3` | câmera livre: `w a s d` anda, `q`/`e` sobe/desce, arrastar olha em volta |
 | `4` | visita guiada: espaço pausa, `+`/`-` muda a velocidade |
-| `n`, `[`, `]` | ciclo dia/noite automático, voltar/avançar a hora **(a fazer)** |
-| `f`, `l`, `t` | FLAT/SMOOTH, holofotes, texturas **(a fazer)** |
+| `n`, `[`, `]` | ciclo dia/noite automático (24 h em 60 s), voltar/avançar a hora |
+| `f` | FLAT/SMOOTH (aparece no sol e na lua) |
+| `l` | holofotes: automáticos (acendem à noite) → sempre ligados → sempre desligados |
+| `t` | liga/desliga as texturas do modelo e do chão |
 | `x`, `z` | vista explodida, liga/desliga z-buffer **(a fazer)** |
 | clique | seleciona uma parte e mostra a história dela **(a fazer)** |
 | `h` | ajuda na tela **(a fazer)** |
@@ -78,8 +80,8 @@ Outros alvos: `make` (só compila), `make testes` (testes das partes que não pr
 | 01 Introdução ao OpenGL | janela GLUT com double buffer e z-buffer, laço de `display`/`idle`, primitivas (chão e cena provisória) | `main.cpp`, `cena.cpp` | ✅ |
 | 02 Visualização 3D | `gluLookAt` em quatro câmeras; `gluPerspective` × `glOrtho` (vista de cima); vetor *up* (0,0,−1) olhando para baixo | `camera.cpp` | ✅ |
 | 03 Transformações e visibilidade | vista explodida com `glPushMatrix`/`glTranslatef`; liga/desliga z-buffer; vidro da pirâmide com *blending* | `main.cpp`, `explodida.h` | a fazer |
-| 04 Iluminação e sombreamento | sol direcional girando (dia/noite), holofotes *spot*, FLAT × SMOOTH | `luz.cpp` | a fazer (hoje há uma luz provisória) |
-| 05 Texturas | textura da fotogrametria com `stb_image` e mipmaps; chão xadrez procedural | `textura.cpp`, `modelo.cpp` | parcial: a textura do modelo já aparece |
+| 04 Iluminação e sombreamento | sol direcional (`w = 0`) que gira com a hora e muda de cor perto do horizonte; cor do céu acompanhando; dois holofotes *spot* (`w = 1`, corte de 35°) apontados para a pirâmide à noite; ambiente azulado à noite; FLAT × SMOOTH no sol/lua | `luz.cpp`, `main.cpp` | ✅ |
+| 05 Texturas | textura da fotogrametria com `stb_image` e mipmaps (`GL_MODULATE`, a luz continua valendo); chão xadrez procedural (como o `checker.c`) com `GL_REPEAT` repetido 200 vezes; tecla `t` | `textura.cpp`, `cena.cpp`, `modelo.cpp` | ✅ |
 | 06 Curvas paramétricas | visita guiada por 2 Bézier cúbicas com continuidade C1, avaliada por Bernstein; caminho desenhado com `glMap1f` | `bezier.cpp`, `camera.cpp` | ✅ |
 
 Também usamos *display lists* (exemplo `list.c` do redbook) para desenhar os 583 mil triângulos a ~105 fps.
@@ -91,8 +93,9 @@ src/main.cpp        janela, teclado/mouse e ordem de desenho
 src/camera.*        as quatro câmeras e a visita guiada            (Frente 1)
 src/bezier.*        avaliação e desenho do caminho de Bézier       (Frente 1)
 src/modelo.*        leitura do .obj por partes, display lists      (Frente 3)
-src/textura.*       imagem → textura OpenGL                        (Frente 2)
-src/cena.*          chão da cena provisória
+src/luz.*           sol, céu, holofotes, FLAT/SMOOTH, dia/noite    (Frente 2)
+src/textura.*       imagem → textura OpenGL, xadrez, tecla t       (Frente 2)
+src/cena.*          chão: o da cena provisória e o grande, em volta do modelo real (Frente 2)
 tools/gltf_para_obj.py   converte o glTF do Sketchfab no .obj com as partes
 tests/              testes (C++ com assert, e Python para o conversor)
 third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
@@ -144,7 +147,19 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
 - **Visita "dando salto".** Se a janela travar (arrastar, minimizar), o intervalo entre quadros fica
   enorme e a câmera pulava para a frente. Agora o passo de tempo é limitado a 0,1 s.
 - **Testar sem clicar.** Para conferir as câmeras renderizamos imagens fora da tela com `glReadPixels`.
-- *(as outras frentes acrescentam aqui)*
+- **FLAT e SMOOTH ficavam iguais no Louvre.** As normais da fotogrametria são por face (os três
+  vértices de cada triângulo têm a mesma normal), então interpolar ou não dá o mesmo resultado. Para
+  a diferença aparecer, o sol (de dia) e a lua (à noite) são esferas de poucas faces no céu: no FLAT
+  cada face fica de uma cor só.
+- **Esfera do sol sumindo à noite (Mac).** Com os holofotes ligados, desligar um *spot* com
+  `glDisable(GL_LIGHT1)` no mesmo quadro fazia a esfera desenhada em seguida virar um ponto, e
+  iluminada pelo pipeline ela saía quase preta. Descobrimos lendo o z-buffer com `glReadPixels`
+  (só um pixel tinha profundidade). Solução: a cor do sol e da lua é calculada por vértice no
+  nosso código (difusa de Lambert, `N·L`) com a iluminação do OpenGL desligada; o `glShadeModel`
+  continua valendo, porque o SMOOTH interpola as cores dos vértices.
+- **Luz que satura.** A textura da fotogrametria já tem sol e sombra "pintados": com difusa forte
+  tudo fica branco. De dia o ambiente é 0,5 e a difusa do sol 0,6.
+- *(a Frente 3 acrescenta aqui)*
 
 ## O que pode ser melhorado
 
@@ -156,14 +171,18 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
 - **Desempenho**: *display lists* são do OpenGL antigo; com mais tempo, *vertex buffer objects* e
   descarte de partes fora da visão (*frustum culling*).
 - **Colisão** na câmera livre (hoje ela atravessa paredes).
-- *(as outras frentes acrescentam aqui)*
+- **Holofotes**: a luz do OpenGL 2.1 é calculada por vértice, então um *spot* só aparece bem em
+  malhas com muitos vértices (as fachadas); na pirâmide, de 4 triângulos, ele marca pouco.
+  Com shaders daria para calcular por pixel; sem eles, dá para subdividir as faces da pirâmide.
+- **Sombras** projetadas do sol (fora do escopo do pipeline fixo sem extensões).
+- *(a Frente 3 acrescenta aqui)*
 
 ## O que cada integrante fez
 
 | Integrante | Frente | O que fez |
 |---|---|---|
 | Pedro Lucas | 1 — Câmeras e visita (práticas 02 e 06) | base do projeto (janela, Makefile, testes); câmeras orbital, de cima, livre e visita guiada em Bézier; script de conversão do modelo; carregamento do modelo por partes |
-| *(nome)* | 2 — Luz e texturas (práticas 04 e 05) | **(a fazer)** |
+| Erick | 2 — Luz e texturas (práticas 04 e 05) | sol que gira com a hora, cor do céu, holofotes *spot* à noite, FLAT/SMOOTH com sol e lua no céu (`luz.*`); chão xadrez procedural com mipmap e `GL_REPEAT`, chão grande em volta do modelo e tecla de texturas (`textura.*`, `cena.*`) |
 | *(nome)* | 3 — Modelo, picking e explodida (prática 03) | **(a fazer)** |
 
 ## Créditos
