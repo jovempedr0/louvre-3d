@@ -9,7 +9,7 @@
 #include <vector>
 #include "textura.h"
 
-// extensao EXT_texture_filter_anisotropic (existe em quase toda placa com GL 2.1)
+// Alguns cabeçalhos do OpenGL 2.1 omitem as constantes da extensão anisotrópica.
 #ifndef GL_TEXTURE_MAX_ANISOTROPY_EXT
 #define GL_TEXTURE_MAX_ANISOTROPY_EXT 0x84FE
 #define GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT 0x84FF
@@ -82,7 +82,7 @@ GLuint texturaXadrez(int tamanho, int bit)
    GLuint id;
    glGenTextures(1, &id);
    glBindTexture(GL_TEXTURE_2D, id);
-   // GL_REPEAT: as coordenadas do chao vao de 0 a 200 e a imagem se repete 200 vezes
+   // GL_REPEAT repete o padrão quando as coordenadas do chão passam de 1 em qualquer eixo.
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
    // mipmap: ao longe varias casas caem no mesmo pixel; sem ele o chao vira um chuvisco (moire)

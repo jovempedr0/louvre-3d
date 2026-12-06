@@ -1,5 +1,5 @@
 /*
- * modelo.h - Frente 3: carrega o .obj do Louvre separado em partes (uma display list por parte).
+ * modelo.h - Carrega o OBJ do Louvre em partes com listas para desenho, picking e sombras.
  * O .obj vem de tools/gltf_para_obj.py; cada "o nome" do arquivo vira uma Parte.
  */
 #ifndef MODELO_H
@@ -25,13 +25,20 @@ struct Parte {
                        // e para a tecla o (oclusao desligada)
 };
 
-// so le o arquivo (sem OpenGL): nome, centro, vidro e triangulos de cada parte
+/// Lê os metadados das partes sem contexto OpenGL. Em caso de falha, preenche erro e retorna false.
 bool lerPartes(const char *caminhoObj, std::vector<Parte> &partes, std::string &erro);
-// le e monta as display lists e texturas; imprime o erro e devolve false se nao abrir
+
+/// Carrega o OBJ e prepara texturas e listas de desenho no contexto OpenGL ativo.
+/// Retorna false e registra o erro se falhar ao ler o OBJ.
 bool carregarModelo(const char *caminhoObj, std::vector<Parte> &partes);
+
+/// Desenha a parte com os estados atuais de textura e oclusão. O chamador controla a transparência.
 void desenharParte(const Parte &p);
-bool modeloTecla(unsigned char k);   // o: liga/desliga a oclusao de ambiente; true se a tecla era essa
-// media dos centros das partes, sem o "entorno"
+
+/// Alterna a oclusão de ambiente com a tecla o e retorna true quando a consome.
+bool modeloTecla(unsigned char k);
+
+/// Retorna a média dos centros, excluindo o entorno, ou a origem se não houver partes elegíveis.
 Vec3 centroModelo(const std::vector<Parte> &partes);
 
 #endif

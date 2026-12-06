@@ -18,7 +18,7 @@ void cenaInit()
    texturaChao = texturaXadrez(64, 0x8);   // 64 x 64 pixels, casas de 8 pixels
 }
 
-// quadrado horizontal com textura que se repete n vezes (GL_REPEAT)
+// Repete o xadrez n vezes por eixo e usa a cor da pedra quando as texturas estão desligadas.
 static void quadradoTexturizado(float metade, float y, float n)
 {
    bool comTextura = texturaChao && texturasLigadas();

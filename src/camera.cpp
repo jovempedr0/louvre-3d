@@ -94,7 +94,7 @@ void cameraProjecao(int largura, int altura)
    glMatrixMode(GL_MODELVIEW);
 }
 
-// direcao para onde a camera livre olha
+// Vetor unitário no espaço do mundo, calculado a partir de yaw e pitch em graus.
 static Vec3 frenteLivre()
 {
    return Vec3{std::sin(yaw * GRAUS) * std::cos(pitch * GRAUS), std::sin(pitch * GRAUS),
@@ -174,8 +174,9 @@ void cameraArrastar(int dx, int dy)
    if (modo == ORBITAL) {
       azimute -= dx * 0.4f;
       elevacao += dy * 0.4f;
-      if (elevacao < 3) elevacao = 3;      // nao passa para baixo do chao
-      if (elevacao > 89) elevacao = 89;    // nem vira de cabeca para baixo
+      // Mantém a órbita acima do horizonte e evita alinhar a visão ao vetor vertical do gluLookAt.
+      if (elevacao < 3) elevacao = 3;
+      if (elevacao > 89) elevacao = 89;
    } else if (modo == LIVRE) {
       yaw -= dx * 0.3f;
       pitch -= dy * 0.3f;

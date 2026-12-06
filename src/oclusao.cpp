@@ -42,8 +42,7 @@ Grade montarGrade(const std::vector<float> &v, const std::vector<int> &ind, floa
    g.ny = (int)((mx.y - mn.y) / lado) + 1;
    g.nz = (int)((mx.z - mn.z) / lado) + 1;
    g.cheio.assign((size_t)g.nx * g.ny * g.nz, false);
-   // cada triangulo e amostrado numa malha de pontos com passo de meio voxel: nenhum voxel que
-   // ele atravessa fica sem marca
+   // Amostra cada triângulo com espaçamento de até meio voxel para reduzir lacunas na grade.
    for (size_t t = 0; t + 2 < ind.size(); t += 3) {
       if (area(t) > areaMax) continue;
       Vec3 a = ponto(ind[t]), b = ponto(ind[t + 1]), c = ponto(ind[t + 2]);
@@ -59,9 +58,8 @@ Grade montarGrade(const std::vector<float> &v, const std::vector<int> &ind, floa
    return g;
 }
 
-// 16 direcoes fixas no hemisferio z > 0, mais densas perto do polo (pesadas pelo cosseno, como
-// a luz que chega numa superficie): espiral de Fibonacci com r = sqrt(u)
 static const int RAIOS = 16;
+// Amostra o hemisfério z > 0 com peso de cosseno. oclusao() orienta os raios pela normal da face.
 static const std::vector<Vec3> &direcoes()
 {
    static std::vector<Vec3> d;

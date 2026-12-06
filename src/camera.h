@@ -12,18 +12,37 @@
 
 enum ModoCamera { ORBITAL = 1, DE_CIMA = 2, LIVRE = 3, VISITA = 4 };
 
-void cameraInit(Vec3 centro);                 // centro = ponto para onde as cameras olham
-void cameraModo(ModoCamera m);
-ModoCamera cameraModoAtual();
-void cameraProjecao(int largura, int altura); // perspectiva, ou glOrtho em DE_CIMA
-void cameraAplicar();                         // gluLookAt; chamar logo apos glLoadIdentity
-bool cameraTecla(unsigned char k);            // true se a tecla era da camera
-void cameraArrastar(int dx, int dy);          // mouse arrastado com o botao esquerdo
-void cameraAtualizar(float dt);               // dt em segundos; anda a visita
-void cameraDesenharExtras();                  // em DE_CIMA: caminho da visita e onde a camera esta
+/// Define a referência da câmera orbital e posiciona a câmera livre e o trajeto da visita.
+void cameraInit(Vec3 centro);
 
-// partes sem OpenGL (testadas em tests/testes.cpp)
-std::vector<Vec3> caminhoVisita(Vec3 centro);                    // 7 pontos de controle em volta do centro
-float avancarVisita(float t, float voltasPorSegundo, float dt);  // novo t em [0,1); dt limitado a 0.1 s
+/// Seleciona o modo e recalcula a projeção com as últimas dimensões da janela.
+void cameraModo(ModoCamera m);
+
+/// Retorna o modo ativo.
+ModoCamera cameraModoAtual();
+
+/// Configura a projeção ortográfica em DE_CIMA e a perspectiva nos demais modos.
+void cameraProjecao(int largura, int altura);
+
+/// Aplica a vista à matriz GL_MODELVIEW, que deve estar na identidade.
+void cameraAplicar();
+
+/// Processa os atalhos da câmera e retorna true quando consome a tecla.
+bool cameraTecla(unsigned char k);
+
+/// Usa o deslocamento do mouse para girar a câmera orbital ou orientar a câmera livre.
+void cameraArrastar(int dx, int dy);
+
+/// Avança a visita se estiver em andamento, em qualquer modo. dt é dado em segundos.
+void cameraAtualizar(float dt);
+
+/// Na vista de cima, desenha o trajeto e marca a posição atual da visita.
+void cameraDesenharExtras();
+
+/// Retorna os sete pontos de controle das duas cúbicas que contornam a praça.
+std::vector<Vec3> caminhoVisita(Vec3 centro);
+
+/// Avança a posição em [0, 1) e limita dt a 0,1 s para evitar saltos após uma pausa na janela.
+float avancarVisita(float t, float voltasPorSegundo, float dt);
 
 #endif

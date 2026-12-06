@@ -16,18 +16,24 @@
 
 #include "vec3.h"
 
-// parte sem OpenGL (testada): matriz (por coluna) que leva um ponto do mundo a (s, t, r) do mapa,
-// todos em [0, 1]: s e t = onde ele cai na textura, r = distancia ate o sol. Camera ortografica
-// olhando para "centro" na direcao -sol, cobrindo um quadrado de lado 2 * raio
+/// Grava em m a matriz por colunas que leva o volume da câmera do sol ao intervalo [0, 1].
+/// A câmera ortográfica cobre um quadrado de lado 2 * raio em torno de centro.
 void matrizMapa(Vec3 sol, Vec3 centro, float raio, float m[16]);
 
-bool mapaIniciar();   // cria a textura e o FBO; false se a placa nao tiver as extensoes
-// passada 1: liga o FBO e a camera do sol; quem chama desenha a geometria que faz sombra
+/// Cria a textura de profundidade e o FBO. Retorna false se o mapa estiver indisponível.
+bool mapaIniciar();
+
+/// Prepara a câmera do sol e o FBO para o chamador desenhar os objetos que projetam sombra.
 void mapaComecar(Vec3 sol, Vec3 centro, float raio);
-void mapaTerminar();   // volta para a janela (viewport e matrizes como estavam)
-// passada 2: chamar com a modelview da camera (o texgen guarda o plano em coordenadas do mundo);
-// quem chama desenha de novo o que recebe sombra
+
+/// Encerra a passada de profundidade e restaura as matrizes e o viewport da janela.
+void mapaTerminar();
+
+/// Com a GL_MODELVIEW da câmera, prepara o redesenho da geometria que recebe sombra.
+/// @param escuro Fator pelo qual a cor existente é multiplicada na sombra plena.
 void mapaAplicarComecar(float escuro);
+
+/// Encerra a aplicação do mapa e restaura o estado do OpenGL salvo no início da passada.
 void mapaAplicarTerminar();
 
 #endif

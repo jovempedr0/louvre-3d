@@ -8,10 +8,11 @@
 #include <vector>
 #include "vec3.h"
 
-// ponto do caminho em t; t em [0,1) percorre a volta inteira (valores fora disso dao a volta)
+/// Avalia a posição em um caminho com pelo menos uma cúbica (3N + 1 pontos).
+/// A parte fracionária de t determina a posição ao longo da volta.
 Vec3 pontoCaminho(const std::vector<Vec3>& pontos, float t);
 
-// desenha o caminho com o evaluator glMap1f, os pontos de controle e o poligono de controle
+/// Desenha as cúbicas com glMap1f e exibe os pontos e o polígono de controle.
 void desenharCaminho(const std::vector<Vec3>& pontos);
 
 #endif

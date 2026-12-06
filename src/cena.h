@@ -5,8 +5,13 @@
 #ifndef CENA_H
 #define CENA_H
 
-void cenaInit();         // cria a textura do chao (precisa da janela aberta)
-void desenharChao();     // quadrado 60x60 em y = 0, centrado na origem (cena provisoria)
-void desenharChaoGrande();   // 2 km x 2 km abaixo do modelo real: preenche o horizonte
+/// Cria a textura do chão com o contexto OpenGL já ativo.
+void cenaInit();
+
+/// Desenha o piso de 60 m de lado, centrado na origem, da cena provisória.
+void desenharChao();
+
+/// Desenha o plano de 2 km de lado abaixo do Sena para preencher o entorno do modelo real.
+void desenharChaoGrande();
 
 #endif

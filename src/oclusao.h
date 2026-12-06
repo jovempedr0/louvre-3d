@@ -19,13 +19,17 @@ struct Grade {
    float lado;
    int nx, ny, nz;
    std::vector<bool> cheio;   // nx * ny * nz, 1 bit por voxel
+   /// Retorna a ocupação do voxel que contém p. Pontos fora da grade são livres.
    bool ocupado(Vec3 p) const;
 };
 
-// vertices = x, y, z seguidos; indices = 3 por triangulo. Triangulos com area acima de areaMax
-// (o chao de 2 km em volta do modelo) ficam de fora: so aumentariam a grade
+/// Amostra a superfície em voxels de lado metros, ignorando triângulos com área acima de areaMax.
+/// @param vertices Coordenadas em trios x, y, z.
+/// @param indices Índices de vértices, três por triângulo.
 Grade montarGrade(const std::vector<float> &vertices, const std::vector<int> &indices, float lado, float areaMax);
-// fracao do ceu visivel de p na direcao da normal n: 1 = aberto, 0 = fechado. alcance em metros
+
+/// Estima a fração de raios livres ao redor da normal n, com alcance em metros.
+/// Retorna 1 para céu aberto, grade vazia ou normal nula.
 float oclusao(const Grade &g, Vec3 p, Vec3 n, float alcance);
 
 #endif
