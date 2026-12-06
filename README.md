@@ -214,11 +214,11 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
 
 - **Recorte das partes**: hoje é por retângulos, então as bordas das partes encostadas no chão ficam
   "quadradas". Dá para recortar à mão no Blender, ou usar polígonos em vez de retângulos no script.
-- **Qualidade de perto**: a fotogrametria fica borrada a menos de ~20 m e o chão em volta da
-  pirâmide tem cacos soltos (os espelhos d'água mal capturados). A foto inteira do modelo (museu e
+- **Qualidade de perto**: a fotogrametria fica borrada a menos de ~20 m (os espelhos d'água em
+  volta da pirâmide, mal capturados, foram achatados pelo conversor, mas não refeitos). A foto inteira do modelo (museu e
   cidade) é uma imagem só de 4096 px, então esse é o teto de nitidez; passar disso exige outro
   modelo. Dá também para refazer as pirâmides menores do mesmo jeito que a grande.
-- **Relevo raso ("2.5D")**: a malha tem os arcos, pilastras e janelas, mas com poucos centímetros
+- **Relevo raso da fotogrametria**: a malha tem os arcos, pilastras e janelas, mas com poucos centímetros
   de relevo, e a foto já traz o sol e as sombras do dia em que foi tirada (que podem apontar para
   outro lado que a nossa sombra). A oclusão de ambiente ajuda, mas é por vértice: em triângulos
   grandes o escuro de um canto se espalha por metros, e nichos menores que a grade de 0,5 m não
@@ -233,7 +233,6 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
 - **Holofotes**: a luz do OpenGL 2.1 é calculada por vértice, então um *spot* só aparece bem em
   malhas com muitos vértices (as fachadas); na pirâmide, de 4 triângulos, ele marca pouco.
   Com shaders daria para calcular por pixel; sem eles, dá para subdividir as faces da pirâmide.
-- **Sombras** projetadas do sol (fora do escopo do pipeline fixo sem extensões).
 - **Picking por raio** (*ray-casting*): sem o segundo desenho no clique, e dá para dizer o ponto
   exato clicado, não só a parte.
 - **Vidro**: as faces da pirâmide não são ordenadas da mais longe para a mais perto; com mais faces
@@ -245,7 +244,7 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
 
 | Integrante | Frente | O que fez |
 |---|---|---|
-| Pedro Lucas | 1 — Câmeras e visita (práticas 02 e 06) | base do projeto (janela, Makefile, testes); câmeras orbital, de cima, livre e visita guiada em Bézier; script de conversão do modelo; carregamento do modelo por partes |
+| Pedro Lucas | 1 — Câmeras e visita (práticas 02 e 06) | base do projeto (janela, Makefile, testes); câmeras orbital, de cima, livre e visita guiada em Bézier; script de conversão do modelo; carregamento do modelo por partes; sombras do sol por *shadow mapping* (`mapasombra.*`), oclusão de ambiente (`oclusao.*`) e estrutura de aço da pirâmide (`piramide.*`) |
 | Erick | 2 — Luz e texturas (práticas 04 e 05) | sol que gira com a hora, cor do céu, holofotes *spot* à noite, FLAT/SMOOTH com sol e lua no céu (`luz.*`); chão xadrez procedural com mipmap e `GL_REPEAT`, chão grande em volta do modelo e tecla de texturas (`textura.*`, `cena.*`) |
 | Cauet Nunes | 3 — Modelo, picking e explodida (prática 03) | picking por cor com destaque da parte e painel com a história (`picking.*`, `hud.*`, `textos.*`); textos históricos de cada parte; vista explodida, liga/desliga z-buffer e vidro transparente (`explodida.h`, `main.cpp`); ajuda na tela |
 
