@@ -11,6 +11,7 @@
 #define GL_SILENCE_DEPRECATION
 #include <GLUT/glut.h>
 #else
+#define GL_GLEXT_PROTOTYPES   // funcoes das extensoes (FBO da sombra) declaradas no glext.h
 #include <GL/glut.h>
 #endif
 

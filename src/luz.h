@@ -18,6 +18,9 @@ Vec3 corCeuTopo(float hora);   // cor do alto do ceu: sempre mais escura que a d
 void intensidadesLuz(float hora, float &ambiente, float &difusa);
 void distanciasNeblina(float &inicio, float &fim);   // em metros da camera (GL_LINEAR)
 bool ehNoite(float hora);      // hora < 6 || hora >= 18
+// sombra planar (pratica 04): matriz 4x4 na ordem do glMultMatrixf (por coluna) que leva cada
+// ponto ao plano y = altura, andando na direcao da luz. sol = direcao para o sol, com y > 0
+void matrizSombra(Vec3 sol, float altura, float m[16]);
 
 void luzInit();
 void luzDesenharFundo(int largura, int altura);   // degrade do ceu; chamar logo depois do glClear

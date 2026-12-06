@@ -15,6 +15,8 @@
 #include "hud.h"
 #include "picking.h"
 #include "explodida.h"
+#include "piramide.h"
+#include "mapasombra.h"
 #include <vector>
 
 static int largura = 1280, altura = 720;
@@ -32,6 +34,12 @@ static Vec3 centro = {0, 0, 0};          // centro das partes (sem o entorno): d
 static float kExplodida = 0;             // 0 = montado, 1 = aberto
 static bool explodindo = false;          // para onde o k esta indo (tecla x)
 static bool zBuffer = true;              // tecla z
+static int idPiramide = -1;              // a piramide grande em partes (-1 = modelo sem ela)
+static GLuint barras = 0;                // display list da estrutura de aco dela (piramide.cpp)
+static bool sombras = true;              // tecla g
+static bool mapaOk = false;              // a placa tem FBO e ARB_shadow: sombra por mapa; senao planar
+static const float RAIO_SOMBRA = 220;    // o mapa cobre um quadrado de 440 m em volta do museu
+static const float ESCURO_SOMBRA = 0.6f; // na sombra a cor cai para 60% (so a luz ambiente)
 
 // reserva para quem ainda nao gerou o modelo (ver README): piramide + tres alas
 static void desenharProvisorio()
@@ -82,12 +90,125 @@ static void desenharParteNoLugar(size_t i)
    }
 }
 
+// estrutura de aco da piramide: barras cinza com um pouco de brilho, no lugar da piramide
+static void desenharEstrutura()
+{
+   if (!barras) return;
+   Vec3 d = deslocamento(partes[idPiramide]);
+   const GLfloat brilho[] = {0.5f, 0.5f, 0.5f, 1}, nada[] = {0, 0, 0, 1};
+   glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, brilho);
+   glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 40.0f);
+   glColor3f(0.32f, 0.34f, 0.37f);
+   glPushMatrix();
+   glTranslatef(d.x, d.y, d.z);
+   glCallList(barras);
+   glPopMatrix();
+   glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, nada);
+}
+
+// tudo o que e opaco, cada parte no seu lugar da vista explodida, sem cor (listaForma): usado
+// nas duas passadas da sombra por mapa
+static void desenharFormasOpacas()
+{
+   for (const Parte &p : partes) {
+      if (p.vidro) continue;   // o vidro deixa o sol passar; a sombra da piramide vem das barras
+      Vec3 d = deslocamento(p);
+      glPushMatrix();
+      glTranslatef(d.x, d.y, d.z);
+      glCallList(p.listaForma);
+      glPopMatrix();
+   }
+   if (barras) {
+      Vec3 d = deslocamento(partes[idPiramide]);
+      glPushMatrix();
+      glTranslatef(d.x, d.y, d.z);
+      glCallList(barras);
+      glPopMatrix();
+   }
+}
+
+static bool solParaSombra(Vec3 &sol)
+{
+   sol = direcaoSol(luzHora());
+   // a noite nao tem sombra; a planar precisa do sol mais alto (no chao ela ficaria comprida demais)
+   return sombras && !partes.empty() && sol.y >= (mapaOk ? 0.05f : 0.15f);
+}
+
+// passada 1 da sombra por mapa: a cena vista do sol, so profundidade
+static void desenharMapaSombra()
+{
+   Vec3 sol;
+   if (!mapaOk || !solParaSombra(sol)) return;
+   mapaComecar(sol, centro, RAIO_SOMBRA);
+   desenharFormasOpacas();
+   mapaTerminar();
+}
+
+// uma parte achatada no chao pela matriz m, no lugar dela na vista explodida
+static void sombraDe(const Parte &p, const float m[16])
+{
+   Vec3 d = deslocamento(p);
+   glPushMatrix();
+   glMultMatrixf(m);              // achata no chao...
+   glTranslatef(d.x, d.y, d.z);   // ...a parte ja no lugar dela
+   glCallList(p.listaForma);      // sem a cor da oclusao: a sombra e preta
+   glPopMatrix();
+}
+
+// sombra planar das alas, do pavilhao e das piramides no chao da praca, na direcao do sol
+// (pratica 04): a matriz de matrizSombra achata cada parte no plano do chao, e ela e desenhada em
+// preto semitransparente. O stencil marca o pixel ja escurecido: onde duas faces (ou duas partes)
+// caem no mesmo lugar a sombra nao dobra. A Cour Napoleon e o entorno ficam de fora: sao o
+// proprio chao (e a cidade), e achatados escureceriam tudo
+static void desenharSombras()
+{
+   Vec3 sol;
+   if (!solParaSombra(sol)) return;
+   if (mapaOk) {   // passada 2 da sombra por mapa: escurece o que o sol nao alcanca
+      mapaAplicarComecar(ESCURO_SOMBRA);
+      desenharFormasOpacas();
+      mapaAplicarTerminar();
+      return;
+   }
+   if (idPiramide < 0) return;
+   float m[16];
+   matrizSombra(sol, partes[idPiramide].base + 0.05f, m);   // 5 cm acima do chao: nao briga no z-buffer
+   glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
+   glDisable(GL_LIGHTING);
+   glDisable(GL_TEXTURE_2D);
+   glEnable(GL_BLEND);
+   glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+   glDepthMask(GL_FALSE);
+   glEnable(GL_STENCIL_TEST);
+   glStencilFunc(GL_EQUAL, 0, 0xFF);         // so onde ainda nao tem sombra
+   glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);   // e marca o pixel
+   // da mais escura para a mais clara (o stencil deixa a primeira): barras, predios, vidro
+   if (barras) {
+      Vec3 d = deslocamento(partes[idPiramide]);
+      glColor4f(0, 0, 0, 0.5f);
+      glPushMatrix();
+      glMultMatrixf(m);
+      glTranslatef(d.x, d.y, d.z);
+      glCallList(barras);
+      glPopMatrix();
+   }
+   glColor4f(0, 0, 0, 0.42f);   // a foto ja tem sombra propria: mais forte que isso fica preto demais
+   for (const Parte &p : partes)
+      if (p.nome.compare(0, 4, "ala_") == 0 || p.nome.compare(0, 9, "pavillon_") == 0) sombraDe(p, m);
+   glColor4f(0, 0, 0, 0.3f);
+   for (const Parte &p : partes)
+      if (p.nome.compare(0, 8, "piramide") == 0) sombraDe(p, m);
+   glPopAttrib();
+}
+
 static void desenharPartes()
 {
    // primeiro tudo o que e opaco, depois o vidro: a mistura (blending) usa a cor que ja esta
    // no buffer, entao o que fica atras do vidro precisa ter sido desenhado antes
    for (size_t i = 0; i < partes.size(); i++)
       if (!partes[i].vidro) desenharParteNoLugar(i);
+   desenharEstrutura();
+   desenharSombras();   // depois do chao (que ela escurece) e antes do vidro (que fica por cima)
    glEnable(GL_BLEND);
    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);   // cor = alfa*vidro + (1-alfa)*o que tem atras
    glDepthMask(GL_FALSE);   // o vidro e testado no z-buffer mas nao grava: nao esconde o que vem depois
@@ -113,6 +234,7 @@ static void selecionar(int x, int y)
    glDisable(GL_DITHER);
    glDisable(GL_BLEND);
    glDisable(GL_FOG);
+   glDisable(GL_MULTISAMPLE);   // sem isso a borda da parte vira a media de duas cores (outro id)
    glEnable(GL_DEPTH_TEST);   // mesmo com a tecla z: so a parte da frente pode ser escolhida
    glMatrixMode(GL_MODELVIEW);
    glLoadIdentity();
@@ -124,7 +246,7 @@ static void selecionar(int x, int y)
       Vec3 d = deslocamento(partes[i]);   // o mesmo lugar em que a parte aparece na tela
       glPushMatrix();
       glTranslatef(d.x, d.y, d.z);
-      glCallList(partes[i].lista);   // direto a lista: desenharParte liga textura e brilho
+      glCallList(partes[i].listaForma);   // a lista sem cor: desenharParte liga textura, brilho e oclusao
       glPopMatrix();
    }
    int id = pickNoPixel(x, y);
@@ -138,7 +260,8 @@ static void display()
 {
    Vec3 ceu = corCeu(luzHora());   // o fundo e o ceu: muda com a hora
    glClearColor(ceu.x, ceu.y, ceu.z, 1.0f);
-   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+   desenharMapaSombra();   // antes de tudo: desenha num FBO proprio, a tela nao muda
    luzDesenharFundo(largura, altura);   // ceu em degrade atras de tudo
 
    glMatrixMode(GL_MODELVIEW);
@@ -175,7 +298,12 @@ static void teclado(unsigned char k, int, int)
    if (cameraTecla(k)) return;
    if (luzTecla(k)) return;
    if (texturaTecla(k)) return;
+   if (modeloTecla(k)) return;
    if (k == 'h') ajudaVisivel = !ajudaVisivel;
+   if (k == 'g') {
+      sombras = !sombras;
+      printf("sombras: %s\n", sombras ? "ligadas" : "desligadas");
+   }
    if (k == 'x') {
       explodindo = !explodindo;
       printf("vista explodida: %s\n", explodindo ? "abrindo" : "fechando");
@@ -223,13 +351,16 @@ static void idle()
 int main(int argc, char **argv)
 {
    glutInit(&argc, argv);
-   glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
+   // stencil: sombra sem dobrar; multisample: bordas sem serrilhado (as barras da piramide tem 15 cm)
+   glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH | GLUT_STENCIL | GLUT_MULTISAMPLE);
    glutInitWindowSize(largura, altura);
    glutCreateWindow("Louvre 3D");
 
    glEnable(GL_DEPTH_TEST);
    glEnable(GL_NORMALIZE);   // o glScalef das alas estica as normais
+   glEnable(GL_MULTISAMPLE);
    cenaInit();
+   mapaOk = mapaIniciar();
    luzInit();
    if (!carregarModelo(CAMINHO_MODELO, partes))
       printf("Sem o modelo do Louvre: mostrando a cena provisoria.\n"
@@ -246,6 +377,13 @@ int main(int argc, char **argv)
       for (const std::string &n : semParte) printf("textos: \"%s\" nao existe no modelo (nome errado?)\n", n.c_str());
    }
    centro = centroModelo(partes);
+   for (size_t i = 0; i < partes.size(); i++)
+      if (partes[i].nome == "piramide" && !partes[i].vertices.empty()) {
+         idPiramide = (int)i;
+         std::vector<Barra> b = barrasPiramide(partes[i].vertices, 18);   // 18 fileiras de losangos
+         barras = listaBarras(b, 0.15f);
+         printf("piramide: estrutura com %zu barras\n", b.size());
+      }
 
    glutDisplayFunc(display);
    glutReshapeFunc(reshape);

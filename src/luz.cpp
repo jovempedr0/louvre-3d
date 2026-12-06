@@ -36,6 +36,18 @@ Vec3 direcaoSol(float h)
 
 bool ehNoite(float h) { return h < 6.0f || h >= 18.0f; }
 
+void matrizSombra(Vec3 sol, float altura, float m[16])
+{
+   // o raio de luz que passa por p desce ate o plano: p - sol * (p.y - altura) / sol.y.
+   // x' = x - (sx/sy)(y - h), y' = h, z' = z - (sz/sy)(y - h): cada coluna e o peso de x, y, z e 1
+   float a = sol.x / sol.y, c = sol.z / sol.y;
+   const float r[16] = {1, 0, 0, 0,
+                        -a, 0, -c, 0,
+                        0, 0, 1, 0,
+                        a * altura, altura, c * altura, 1};
+   for (int i = 0; i < 16; i++) m[i] = r[i];
+}
+
 Vec3 corCeu(float h)
 {
    const Vec3 noite = {0.02f, 0.03f, 0.10f}, laranja = {0.95f, 0.55f, 0.30f}, dia = {0.55f, 0.75f, 0.95f};

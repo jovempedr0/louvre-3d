@@ -15,6 +15,9 @@
 #include "textos.h"
 #include "picking.h"
 #include "explodida.h"
+#include "piramide.h"
+#include "oclusao.h"
+#include "mapasombra.h"
 #include <string>
 
 static void testaVec3()
@@ -111,6 +114,95 @@ static void testaLuz()
    assert(ini >= 320 && fim <= 950 && ini < fim);
 }
 
+// aplica a matriz de coluna (como o OpenGL) a um ponto
+static Vec3 vezes(const float m[16], Vec3 p)
+{
+   float w = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15];
+   return Vec3{(m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12]) / w,
+               (m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13]) / w,
+               (m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14]) / w};
+}
+
+// Frente 2: sombra planar. O ponto cai no plano, andando so na direcao da luz
+static void testaSombra()
+{
+   float m[16];
+   Vec3 sol = direcaoSol(10);
+   matrizSombra(sol, -0.3f, m);
+   Vec3 p{5, 20, -3}, s = vezes(m, p);
+   assert(std::fabs(s.y + 0.3f) < 1e-4f);                   // no plano do chao
+   Vec3 d = p - s;                                          // de volta para o ponto: direcao do sol
+   float k = d.y / sol.y;
+   assert(std::fabs(d.x - sol.x * k) < 1e-3f && std::fabs(d.z - sol.z * k) < 1e-3f);
+   Vec3 chao{7, -0.3f, 2};
+   assert(comprimento(vezes(m, chao) - chao) < 1e-4f);      // o que ja esta no chao nao se mexe
+   // sol a pino: a sombra fica bem embaixo do ponto
+   matrizSombra(Vec3{0, 1, 0}, 0, m);
+   s = vezes(m, p);
+   assert(std::fabs(s.x - 5) < 1e-5f && std::fabs(s.z + 3) < 1e-5f && s.y == 0);
+}
+
+// sombra por mapa: a matriz leva o mundo a (s, t, r) da textura vista do sol
+static void testaMapaSombra()
+{
+   float m[16];
+   Vec3 sol = direcaoSol(15), c{10, 0, -5};
+   matrizMapa(sol, c, 200, m);
+   Vec3 meio = vezes(m, c);
+   assert(std::fabs(meio.x - 0.5f) < 1e-4f && std::fabs(meio.y - 0.5f) < 1e-4f);   // centro no meio do mapa
+   assert(meio.z > 0 && meio.z < 1);
+   // subindo na direcao do sol: mesmo texel, mais perto do sol (r menor) -> quem esta embaixo e tapado
+   Vec3 acima = vezes(m, c + sol * 30);
+   assert(std::fabs(acima.x - meio.x) < 1e-4f && std::fabs(acima.y - meio.y) < 1e-4f && acima.z < meio.z);
+   // o quadrado de lado 2 * raio cabe em [0, 1]; mais longe que o raio, sai do mapa
+   Vec3 lado = vezes(m, c + Vec3{150, 0, 0}), fora = vezes(m, c + Vec3{500, 0, 0});
+   assert(lado.x >= 0 && lado.x <= 1 && lado.y >= 0 && lado.y <= 1);
+   assert(fora.x < 0 || fora.x > 1 || fora.y < 0 || fora.y > 1);
+   // o modelo inteiro (ate 60 m de altura) fica entre os planos perto e longe
+   for (Vec3 p : {c + Vec3{0, 60, 0}, c + Vec3{150, -5, 150}}) { float r = vezes(m, p).z; assert(r > 0 && r < 1); }
+}
+
+// oclusao de ambiente: um chao de 20 x 20 m em y = 0 e uma parede de 10 m de altura em x = 0
+static void testaOclusao()
+{
+   std::vector<float> v = {-10, 0, -10, 10, 0, -10, 10, 0, 10, -10, 0, 10,   // chao
+                           0, 0, -10, 0, 10, -10, 0, 10, 10, 0, 0, 10};       // parede
+   std::vector<int> f = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
+   Grade g = montarGrade(v, f, 0.5f, 1000);
+   assert(g.ocupado(Vec3{5, 0.1f, 5}) && g.ocupado(Vec3{0.1f, 5, 0}) && !g.ocupado(Vec3{5, 3, 5}));
+   assert(!g.ocupado(Vec3{50, 0, 0}));                       // fora da grade: vazio
+   Vec3 cima{0, 1, 0};
+   float aberto = oclusao(g, Vec3{8, 0, 0}, cima, 5);       // chao longe da parede: ceu todo
+   float canto = oclusao(g, Vec3{1, 0, 0}, cima, 5);        // chao no pe da parede
+   assert(aberto > 0.95f && canto < 0.85f && canto > 0.3f);
+   assert(oclusao(g, Vec3{8, 0, 0}, Vec3{0, 0, 0}, 5) == 1);   // sem normal: nao escurece
+   // o chao (triangulos de 200 m2) fica de fora com areaMax menor: so a parede na grade
+   Grade soParede = montarGrade(v, f, 0.5f, 100);
+   assert(!soParede.ocupado(Vec3{5, 0.1f, 5}) && soParede.ocupado(Vec3{0.1f, 5, 0}));
+}
+
+// Frente 3: estrutura da piramide do mini.obj (base 10 x 10, altura 7)
+static void testaEstrutura()
+{
+   std::vector<Parte> p;
+   std::string erro;
+   assert(lerPartes("tests/dados/mini.obj", p, erro));
+   assert(p[0].vertices.size() == 12 && p[1].vertices.empty());   // so o vidro guarda os vertices
+   assert(std::fabs(p[0].base) < 1e-6f && std::fabs(p[1].base) < 1e-6f);
+   std::vector<Barra> b = barrasPiramide(p[0].vertices, 4);
+   assert(b.size() == 4 * (3 + 2 * 3));   // por face: 3 arestas + 2 familias de 3 barras
+   for (const Barra &x : b) {
+      assert(x.n.y > 0 && std::fabs(comprimento(x.n) - 1) < 1e-4f);   // normal unitaria, para fora
+      // as barras ficam na propria face: o vetor da barra e perpendicular a normal
+      Vec3 u = x.b - x.a;
+      assert(std::fabs(u.x * x.n.x + u.y * x.n.y + u.z * x.n.z) < 1e-3f);
+      assert(x.a.y >= -1e-5f && x.a.y <= 7 + 1e-5f && x.b.y <= 7 + 1e-5f);
+   }
+   // a primeira barra paralela a AB da primeira face tem 3/4 do comprimento de AB (t = 1/4)
+   Vec3 ab = b[0].b - b[0].a, par = b[3].b - b[3].a;
+   assert(std::fabs(comprimento(par) - 0.75f * comprimento(ab)) < 1e-3f);
+}
+
 // Frente 2: o xadrez do chao alterna de cor a cada "bit" pixels (como o makeCheckImage do checker.c)
 static void testaTextura()
 {
@@ -204,6 +296,10 @@ int main()
    testaVisita();
    testaModelo();
    testaLuz();
+   testaSombra();
+   testaEstrutura();
+   testaOclusao();
+   testaMapaSombra();
    testaTextura();
    testaTextos();
    testaPicking();

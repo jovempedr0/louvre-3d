@@ -15,7 +15,9 @@ Mostra o **Museu do Louvre** em 3D, em OpenGL 2.1 (pipeline fixo) com C++ e GLUT
   painel na tela; separar as partes numa vista explodida.
 
 O modelo é uma fotogrametria do Louvre real (583 mil triângulos, com textura), convertido por um
-script nosso que separa as partes clicáveis.
+script nosso que separa as partes clicáveis. Por cima dele, a estrutura de aço da pirâmide é
+geometria nossa (148 barras com volume), o sol projeta sombras de verdade (*shadow mapping*: prédios sobre prédios, sobre o chão e a grade da pirâmide) conforme a hora e
+uma oclusão de ambiente calculada na carga escurece arcadas, cantos e pés de parede.
 
 ![À noite: céu escuro e os holofotes acesos na pirâmide e na Ala Richelieu](docs/imagens/noite.png)
 
@@ -71,6 +73,8 @@ Outros alvos: `make` (só compila), `make testes` (testes das partes que não pr
 | `f` | FLAT/SMOOTH (aparece no sol e na lua) |
 | `l` | holofotes: automáticos (acendem à noite) → sempre ligados → sempre desligados |
 | `t` | liga/desliga as texturas do modelo e do chão |
+| `g` | liga/desliga as sombras do sol (no fim da tarde, ~17h, a das alas atravessa a praça e a grade da pirâmide aparece no chão) |
+| `o` | liga/desliga a oclusão de ambiente |
 | `x` | vista explodida: as partes se afastam do centro (e voltam) em 0,8 s |
 | `z` | liga/desliga o z-buffer (mostra a oclusão errada) |
 | clique | seleciona uma parte e mostra a história dela; clique no vazio fecha o painel |
@@ -84,8 +88,8 @@ Outros alvos: `make` (só compila), `make testes` (testes das partes que não pr
 | 01 Introdução ao OpenGL | janela GLUT com double buffer e z-buffer, laço de `display`/`idle`, primitivas (chão e cena provisória) | `main.cpp`, `cena.cpp` | ✅ |
 | 02 Visualização 3D | `gluLookAt` em quatro câmeras; `gluPerspective` × `glOrtho` (vista de cima); vetor *up* (0,0,−1) olhando para baixo | `camera.cpp` | ✅ |
 | 03 Transformações e visibilidade | vista explodida com `glPushMatrix`/`glTranslatef`/`glPopMatrix` por parte; liga/desliga `GL_DEPTH_TEST`; vidro da pirâmide com *blending*, desenhado por último e sem gravar no z-buffer (`glDepthMask`) | `main.cpp`, `explodida.h`, `modelo.cpp` | ✅ |
-| 04 Iluminação e sombreamento | sol direcional (`w = 0`) que gira com a hora e muda de cor perto do horizonte; cor do céu acompanhando; dois holofotes *spot* (`w = 1`, corte de 35°) apontados para a pirâmide à noite; ambiente azulado à noite; FLAT × SMOOTH no sol/lua; neblina (`glFog`, `GL_LINEAR`) da cor do horizonte; céu em degradê (interpolação SMOOTH entre duas cores) | `luz.cpp`, `main.cpp` | ✅ |
-| 05 Texturas | textura da fotogrametria com `stb_image` e mipmaps (`GL_MODULATE`, a luz continua valendo); chão xadrez procedural (como o `checker.c`) com `GL_REPEAT` repetido 200 vezes; tecla `t` | `textura.cpp`, `cena.cpp`, `modelo.cpp` | ✅ |
+| 04 Iluminação e sombreamento | sol direcional (`w = 0`) que gira com a hora e muda de cor perto do horizonte; cor do céu acompanhando; dois holofotes *spot* (`w = 1`, corte de 35°) apontados para a pirâmide à noite; ambiente azulado à noite; FLAT × SMOOTH no sol/lua; neblina (`glFog`, `GL_LINEAR`) da cor do horizonte; céu em degradê (interpolação SMOOTH entre duas cores); sombras por *shadow mapping* no pipeline fixo: a cena vista do sol (câmera ortográfica) vira uma textura de profundidade 4096² num FBO, e na passada normal o `glTexGen` (`GL_EYE_LINEAR`) e o `ARB_shadow` comparam cada pixel com ela; nas placas sem essas extensões, sombra planar (matriz de projeção no plano do chão, com *stencil*); estrutura de aço com brilho especular; oclusão de ambiente por vértice (16 raios numa grade de voxels de 0,5 m, gravada como cor do vértice) | `luz.cpp`, `main.cpp`, `piramide.cpp`, `oclusao.cpp`, `mapasombra.cpp` | ✅ |
+| 05 Texturas | textura da fotogrametria com `stb_image`, mipmaps e filtro anisotrópico (`GL_MODULATE`, a luz continua valendo); chão xadrez procedural (como o `checker.c`) com `GL_REPEAT` repetido 200 vezes; tecla `t` | `textura.cpp`, `cena.cpp`, `modelo.cpp` | ✅ |
 | 06 Curvas paramétricas | visita guiada por 2 Bézier cúbicas com continuidade C1, avaliada por Bernstein; caminho desenhado com `glMap1f` | `bezier.cpp`, `camera.cpp` | ✅ |
 
 Também usamos *display lists* (exemplo `list.c` do redbook) para desenhar os 583 mil triângulos a ~105 fps.
@@ -101,6 +105,9 @@ src/picking.*       picking por cor: id ↔ cor, Retina, leitura do pixel (Frent
 src/textos.*        arquivo de textos, UTF-8 → Latin-1, quebra de linha (Frente 3)
 src/hud.*           painel da parte clicada e ajuda, em 2D por cima da cena (Frente 3)
 src/explodida.h     deslocamento e animação da vista explodida     (Frente 3)
+src/piramide.*      estrutura de aço da pirâmide em barras 3D (display list)
+src/oclusao.*       oclusão de ambiente: grade de voxels e raios, calculada na carga
+src/mapasombra.*    sombra por mapa de profundidade (FBO + ARB_shadow + texgen)
 assets/textos.txt   história de cada parte clicável (com as fontes)
 src/luz.*           sol, céu, holofotes, FLAT/SMOOTH, dia/noite    (Frente 2)
 src/textura.*       imagem → textura OpenGL, xadrez, tecla t       (Frente 2)
@@ -189,6 +196,19 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
   tolerar arredondamento. O `entorno` é desenhado em preto, para tapar o que fica atrás dele.
 - **Vidro.** O *blending* mistura com o que já está no buffer, então o vidro é desenhado depois de
   tudo o que é opaco, e com `glDepthMask(GL_FALSE)` para não esconder o que vem atrás.
+- **Listras na sombra ("shadow acne").** O mapa do sol tem resolução menor que a tela, então cada
+  superfície "fazia sombra em si mesma" em listras. Resolvemos com `glPolygonOffset` na passada do
+  sol (empurra a profundidade gravada para longe) e, nas paredes de costas para o sol, usando a
+  própria iluminação como degrau: uma luz difusa 8× mais forte satura em 1 onde a face olha para o
+  sol e cai para o valor de sombra onde não olha, e o `GL_COMBINE` (`GL_INTERPOLATE`) mistura isso
+  com o resultado da comparação.
+- **Listras no chão com a oclusão de ambiente.** O piso da Cour Napoléon, nivelado pelo conversor,
+  tem 2 a 4 camadas de triângulos no mesmo plano. Com a mesma textura a briga no z-buffer não se via;
+  quando cada camada ganhou a sua claridade, apareceram listras. Triângulos exatamente horizontais
+  (os remendos do conversor) ficam sem oclusão. O picking e a sombra usam uma segunda display list,
+  sem a cor da oclusão, porque o `glColor` gravado na lista apagaria a cor deles. As mesmas camadas
+  listravam a sombra do sol (cada camada multiplicava o pixel de novo): o *stencil* deixa cada
+  pixel escurecer uma vez só.
 
 ## O que pode ser melhorado
 
@@ -198,6 +218,12 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
   pirâmide tem cacos soltos (os espelhos d'água mal capturados). A foto inteira do modelo (museu e
   cidade) é uma imagem só de 4096 px, então esse é o teto de nitidez; passar disso exige outro
   modelo. Dá também para refazer as pirâmides menores do mesmo jeito que a grande.
+- **Relevo raso ("2.5D")**: a malha tem os arcos, pilastras e janelas, mas com poucos centímetros
+  de relevo, e a foto já traz o sol e as sombras do dia em que foi tirada (que podem apontar para
+  outro lado que a nossa sombra). A oclusão de ambiente ajuda, mas é por vértice: em triângulos
+  grandes o escuro de um canto se espalha por metros, e nichos menores que a grade de 0,5 m não
+  aparecem. As sombras do *shadow mapping* têm resolução de ~11 cm (4096 texels para 440 m): de
+  muito perto a borda fica serrilhada, e fora desse quadrado (a cidade ao longe) não há sombra.
 - **Céu**: o degradê é desenhado na tela (em cima escuro, embaixo claro), não no mundo; olhando
   para cima ou para baixo o horizonte do céu não acompanha o horizonte de verdade. Uma cúpula em
   volta da câmera, com a cor pela altura, resolveria.

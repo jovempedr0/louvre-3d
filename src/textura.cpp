@@ -5,8 +5,26 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 #include <cstdio>
+#include <cstring>
 #include <vector>
 #include "textura.h"
+
+// extensao EXT_texture_filter_anisotropic (existe em quase toda placa com GL 2.1)
+#ifndef GL_TEXTURE_MAX_ANISOTROPY_EXT
+#define GL_TEXTURE_MAX_ANISOTROPY_EXT 0x84FE
+#define GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT 0x84FF
+#endif
+
+// filtro anisotropico na textura ligada: o mipmap sozinho borra o chao e as fachadas vistas
+// de lado (ele encolhe a imagem igual nas duas direcoes); sem a extensao, nao faz nada
+static void anisotropico()
+{
+   const char *ext = (const char *)glGetString(GL_EXTENSIONS);
+   if (!ext || !strstr(ext, "GL_EXT_texture_filter_anisotropic")) return;
+   GLfloat maximo = 1;
+   glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &maximo);
+   glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, maximo < 16 ? maximo : 16);
+}
 
 GLuint carregarTextura(const char *caminho)
 {
@@ -24,6 +42,7 @@ GLuint carregarTextura(const char *caminho)
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+   anisotropico();
    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);   // linhas RGB nao sao multiplas de 4 bytes
    gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, w, h, GL_RGB, GL_UNSIGNED_BYTE, dados);
    stbi_image_free(dados);
@@ -69,6 +88,7 @@ GLuint texturaXadrez(int tamanho, int bit)
    // mipmap: ao longe varias casas caem no mesmo pixel; sem ele o chao vira um chuvisco (moire)
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+   anisotropico();
    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
    gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, tamanho, tamanho, GL_RGB, GL_UNSIGNED_BYTE, img.data());
    return id;

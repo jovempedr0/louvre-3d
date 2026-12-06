@@ -81,6 +81,8 @@ void hudAjuda(bool visivel, int largura, int altura)
       {"f", "FLAT / SMOOTH"},
       {"l", "holofotes: automáticos / ligados / desligados"},
       {"t", "texturas"},
+      {"g", "sombras do sol"},
+      {"o", "oclusão de ambiente (cantos e arcadas mais escuros)"},
       {"x", "vista explodida"},
       {"z", "z-buffer ligado / desligado"},
       {"clique", "mostra a história da parte (no vazio, fecha)"},
