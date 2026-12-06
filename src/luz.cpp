@@ -72,9 +72,8 @@ Vec3 corCeuTopo(float h)
 void intensidadesLuz(float h, float &ambiente, float &difusa)
 {
    float e = direcaoSol(h).y;
-   // a textura da fotogrametria ja tem o sol e as sombras do dia em que foi fotografada: de dia
-   // a nossa luz quase so repete a foto (ambiente 0,7), com um pouco de difusa (0,3) para as faces
-   // da piramide terem tons diferentes. Somando no maximo 1, a cor nunca satura (nao "lava")
+   // A foto já tem luz e sombra. O ambiente domina para preservar suas cores, e a difusa
+   // varia com a orientação das faces. A soma dessas duas intensidades fica limitada a 1.
    ambiente = 0.08f + 0.62f * limitar((e + 0.1f) / 0.4f, 0, 1);   // cai no crepusculo ate 0,08
    difusa = 0.3f * limitar(e / 0.3f, 0, 1);                        // some com o sol no horizonte
 }

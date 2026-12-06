@@ -15,11 +15,13 @@ struct Barra {
    Vec3 n;      // normal da face da piramide (para fora): orienta a caixa
 };
 
-// vertices = 3 por triangulo (as faces da piramide, vertice mais alto = apice). Em cada face:
-// as arestas e duas familias de barras paralelas as arestas inclinadas, que se cruzam em losangos
-// (como no projeto de I. M. Pei), com "divisoes" barras por familia
+/// Gera as arestas e duas famílias de barras internas por face triangular.
+/// @param vertices Três vértices por face. O mais alto de cada trio é o ápice.
+/// @param divisoes Número de segmentos de cada aresta inclinada, com divisoes - 1 barras por família.
 std::vector<Barra> barrasPiramide(const std::vector<Vec3> &vertices, int divisoes);
-// display list com cada barra como caixa de lado "espessura", encostada por fora no vidro
+
+/// Compila as barras em uma display list no contexto OpenGL ativo.
+/// Cada barra tem seção quadrada de lado espessura e fica encostada na face externa do vidro.
 GLuint listaBarras(const std::vector<Barra> &barras, float espessura);
 
 #endif

@@ -14,7 +14,7 @@
 const float FATOR_EXPLODIDA = 0.6f;
 const float DURACAO_EXPLODIDA = 0.8f;   // segundos para abrir ou fechar
 
-// k em [0,1] (0 = montado, 1 = aberto). So no plano do chao (y = 0): a parte nao afunda nem voa
+/// Calcula o deslocamento horizontal da parte para k entre 0 (montado) e 1 (aberto).
 inline Vec3 deslocamentoExplodida(Vec3 centroParte, Vec3 centroModelo, float k)
 {
    Vec3 d = centroParte - centroModelo;
@@ -22,7 +22,7 @@ inline Vec3 deslocamentoExplodida(Vec3 centroParte, Vec3 centroModelo, float k)
    return d * (FATOR_EXPLODIDA * k);
 }
 
-// anda k na direcao de 1 (abrindo) ou de 0 (fechando); dt limitado a 0,1 s como na visita
+/// Avança k até 1 ao abrir ou até 0 ao fechar. Limita dt a 0,1 s por atualização.
 inline float avancarExplodida(float k, bool abrindo, float dt)
 {
    if (dt > 0.1f) dt = 0.1f;

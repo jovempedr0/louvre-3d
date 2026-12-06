@@ -1,7 +1,6 @@
 /*
  * main.cpp - Louvre 3D
- * Abre a janela, despacha teclado/mouse para os modulos e desenha a cena na ordem certa.
- * O mapa de teclas completo esta no README e no plano.
+ * Inicializa a janela GLUT e coordena a entrada, a animação e as passadas de renderização.
  */
 #include "glut_compat.h"
 #include <cstdio>
@@ -90,7 +89,7 @@ static void desenharParteNoLugar(size_t i)
    }
 }
 
-// estrutura de aco da piramide: barras cinza com um pouco de brilho, no lugar da piramide
+// Desenha o aço com o mesmo deslocamento do vidro e limpa o brilho especular após a passada.
 static void desenharEstrutura()
 {
    if (!barras) return;
@@ -127,6 +126,7 @@ static void desenharFormasOpacas()
    }
 }
 
+// Entrega a direção do sol e indica se a técnica de sombra ativa pode ser aplicada neste quadro.
 static bool solParaSombra(Vec3 &sol)
 {
    sol = direcaoSol(luzHora());
@@ -155,11 +155,8 @@ static void sombraDe(const Parte &p, const float m[16])
    glPopMatrix();
 }
 
-// sombra planar das alas, do pavilhao e das piramides no chao da praca, na direcao do sol
-// (pratica 04): a matriz de matrizSombra achata cada parte no plano do chao, e ela e desenhada em
-// preto semitransparente. O stencil marca o pixel ja escurecido: onde duas faces (ou duas partes)
-// caem no mesmo lugar a sombra nao dobra. A Cour Napoleon e o entorno ficam de fora: sao o
-// proprio chao (e a cidade), e achatados escureceriam tudo
+// Escurece a cena opaca com o mapa ou projeta sombras no piso quando o mapa está indisponível.
+// Na projeção planar, o stencil impede escurecimento repetido. O piso e o entorno só recebem sombra.
 static void desenharSombras()
 {
    Vec3 sol;
@@ -211,7 +208,7 @@ static void desenharPartes()
    desenharSombras();   // depois do chao (que ela escurece) e antes do vidro (que fica por cima)
    glEnable(GL_BLEND);
    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);   // cor = alfa*vidro + (1-alfa)*o que tem atras
-   glDepthMask(GL_FALSE);   // o vidro e testado no z-buffer mas nao grava: nao esconde o que vem depois
+   glDepthMask(GL_FALSE);   // O vidro preserva a profundidade já gravada pelos objetos opacos.
    for (size_t i = 0; i < partes.size(); i++)
       if (partes[i].vidro) desenharParteNoLugar(i);
    glDepthMask(GL_TRUE);
@@ -226,9 +223,7 @@ static void selecionar(int x, int y)
    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT);
    glClearColor(0, 0, 0, 1);   // preto = fundo (idDaCor devolve -1)
    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-   // a cor precisa chegar ao pixel exatamente como foi pedida: luz e textura mudariam a cor,
-   // o dither mistura pixels vizinhos, o blend mistura com o fundo e a neblina mistura com a
-   // cor do ceu (com a camera longe, o clique nao achava nada)
+   // Desliga os efeitos que alteram a cor do ID gravado no pixel antes da leitura.
    glDisable(GL_LIGHTING);
    glDisable(GL_TEXTURE_2D);
    glDisable(GL_DITHER);
@@ -256,6 +251,7 @@ static void selecionar(int x, int y)
    glutPostRedisplay();
 }
 
+// Desenha a cena e o HUD no back buffer antes de apresentar o quadro completo.
 static void display()
 {
    Vec3 ceu = corCeu(luzHora());   // o fundo e o ceu: muda com a hora
@@ -285,6 +281,7 @@ static void display()
    quadros++;
 }
 
+// Recalcula o viewport e a projeção quando a janela muda de tamanho.
 static void reshape(int w, int h)
 {
    largura = w; altura = h > 0 ? h : 1;
@@ -292,6 +289,7 @@ static void reshape(int w, int h)
    cameraProjecao(largura, altura);
 }
 
+// Delega a tecla aos módulos antes de tratar os atalhos globais.
 static void teclado(unsigned char k, int, int)
 {
    if (k == 27) exit(0);
@@ -317,6 +315,7 @@ static void teclado(unsigned char k, int, int)
    }
 }
 
+// Compara as posições ao pressionar e soltar o botão esquerdo para distinguir clique de arrasto.
 static void mouse(int botao, int estado, int x, int y)
 {
    if (botao != GLUT_LEFT_BUTTON) return;
@@ -326,6 +325,7 @@ static void mouse(int botao, int estado, int x, int y)
    else if (ehClique(apertouX, apertouY, x, y)) selecionar(x, y);   // andou pouco: foi clique
 }
 
+// Encaminha à câmera apenas o deslocamento desde o último evento de arrasto.
 static void movimento(int x, int y)
 {
    if (!arrastando) return;
@@ -333,6 +333,7 @@ static void movimento(int x, int y)
    mouseX = x; mouseY = y;
 }
 
+// Avança as animações pelo tempo decorrido e solicita outro quadro ao GLUT.
 static void idle()
 {
    int agora = glutGet(GLUT_ELAPSED_TIME);

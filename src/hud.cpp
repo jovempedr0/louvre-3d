@@ -24,6 +24,7 @@ static void comecar2D(int largura, int altura)
    glLoadIdentity();
 }
 
+// Restaura as matrizes e os estados que comecar2D salvou.
 static void terminar2D()
 {
    glMatrixMode(GL_PROJECTION);
