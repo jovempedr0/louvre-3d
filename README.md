@@ -2,7 +2,7 @@
 
 Projeto final de Computação Gráfica (UFPB 2026.2, prof. Davi Santos).
 
-![Câmera orbital sobre a Cour Napoléon](docs/imagens/orbital.png)
+![Câmera orbital sobre a Cour Napoléon às 17h: as alas fazem sombra na praça](docs/imagens/orbital.png)
 
 ## O que o programa faz
 
@@ -18,6 +18,8 @@ O modelo é uma fotogrametria do Louvre real (583 mil triângulos, com textura),
 script nosso que separa as partes clicáveis. Por cima dele, a estrutura de aço da pirâmide é
 geometria nossa (148 barras com volume), o sol projeta sombras de verdade (*shadow mapping*: prédios sobre prédios, sobre o chão e a grade da pirâmide) conforme a hora e
 uma oclusão de ambiente calculada na carga escurece arcadas, cantos e pés de parede.
+
+![Sombra do sol no fim da tarde: a grade de aço da pirâmide desenhada no chão](docs/imagens/sombras.png)
 
 ![À noite: céu escuro e os holofotes acesos na pirâmide e na Ala Richelieu](docs/imagens/noite.png)
 
@@ -255,4 +257,4 @@ third_party/        tinyobjloader v1.0.6 e stb_image (cabeçalho único)
   [stb_image](https://github.com/nothings/stb) (domínio público).
 - Exemplos do *OpenGL Programming Guide* (redbook) usados nas aulas práticas.
 
-![Câmera livre, vista do oeste](docs/imagens/livre.png)
+![Câmera livre no chão da Cour Napoléon: a pirâmide com a estrutura de aço](docs/imagens/livre.png)
