@@ -25,10 +25,10 @@ uma oclusão de ambiente calculada na carga escurece arcadas, cantos e pés de p
 
 ![Clique na Ala Denon: ela brilha em amarelo e o painel mostra a história dela](docs/imagens/painel.png)
 
-**Vídeo (50 s):** a visita guiada (tecla `4`) percorrendo a Cour Napoléon enquanto clicamos na
-pirâmide, na Ala Richelieu, na Ala Denon e na própria Cour Napoléon. Clique na imagem para assistir.
+**Visita guiada em ação** (acelerada 2×): a câmera da tecla `4` percorre a Cour Napoléon enquanto
+clicamos na pirâmide, na Ala Richelieu, na Ala Denon e na própria Cour Napoléon.
 
-[![Visita guiada com cliques nos monumentos: a pirâmide selecionada e o painel com a história dela](docs/imagens/visita.jpg)](docs/imagens/visita.mp4)
+![Visita guiada com cliques nos monumentos: cada parte clicada brilha em amarelo e o painel mostra a história dela](docs/imagens/visita.gif)
 
 **Como o clique acha a parte (picking por cor).** No clique, o programa redesenha a cena no *back
 buffer* sem luz, textura nem neblina, cada parte numa cor única que guarda o número dela (3 bits por
