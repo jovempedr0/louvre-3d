@@ -25,6 +25,11 @@ uma oclusão de ambiente calculada na carga escurece arcadas, cantos e pés de p
 
 ![Clique na Ala Denon: ela brilha em amarelo e o painel mostra a história dela](docs/imagens/painel.png)
 
+**Vídeo (50 s):** a visita guiada (tecla `4`) percorrendo a Cour Napoléon enquanto clicamos na
+pirâmide, na Ala Richelieu, na Ala Denon e na própria Cour Napoléon. Clique na imagem para assistir.
+
+[![Visita guiada com cliques nos monumentos: a pirâmide selecionada e o painel com a história dela](docs/imagens/visita.jpg)](docs/imagens/visita.mp4)
+
 ## Como compilar e executar
 
 Dependências:
