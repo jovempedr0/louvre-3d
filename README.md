@@ -30,6 +30,14 @@ pirâmide, na Ala Richelieu, na Ala Denon e na própria Cour Napoléon. Clique n
 
 [![Visita guiada com cliques nos monumentos: a pirâmide selecionada e o painel com a história dela](docs/imagens/visita.jpg)](docs/imagens/visita.mp4)
 
+**Como o clique acha a parte (picking por cor).** No clique, o programa redesenha a cena no *back
+buffer* sem luz, textura nem neblina, cada parte numa cor única que guarda o número dela (3 bits por
+canal; o entorno em preto). Depois lê com `glReadPixels` o pixel embaixo do mouse e converte a cor
+de volta em número. Essa imagem nunca vai para a tela, porque não há `glutSwapBuffers`. À direita está
+ela, capturada da mesma câmera da esquerda. Com só 10 partes, os números mudam quase só o azul.
+
+![À esquerda, a vista normal; à direita, o desenho do picking, com cada parte numa cor (tons de azul) e o entorno em preto](docs/imagens/picking.png)
+
 ## Como compilar e executar
 
 Dependências:
